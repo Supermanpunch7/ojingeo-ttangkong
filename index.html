@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>오징어 땅콩: 클래시 1:1 모바일 스포츠 대전</title>
+  <meta name="description" content="클래시로얄 실시간 엘릭서·덱 순환과 전통 오징어 땅콩 규칙(가위바위보 상성, 강 건너기 철인 변신, 분필선 밖 라인아웃, 상통 골)을 결합한 1:1 모바일 스포츠 대전 게임" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='52' font-size='52'>🦑</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main id="app-shell">
+    <section id="game-frame" aria-label="오징어 땅콩 1:1 경기장">
+      <!-- Top Wooden HUD Overlay -->
+      <header id="top-hud">
+        <div class="player-plaque">
+          <div class="wood-plaque plaque-main">
+            <div class="role-shield" aria-hidden="true">🦑</div>
+            <div class="plaque-titles">
+              <div id="plaque-role-name" class="plaque-name">플레이어 (공격편)</div>
+              <div class="plaque-sub">오징어 땅콩</div>
+            </div>
+          </div>
+          <div class="wood-plaque trophy-strip">
+            <span>🏆</span>
+            <span id="trophy-val">1250</span>
+          </div>
+        </div>
+
+        <!-- Center Clash Royale Crown Scoreboard -->
+        <div class="score-pillar">
+          <div class="score-box">
+            <div class="team-score">
+              <span id="blue-score" class="score-num blue">0</span>
+              <span id="blue-crowns" class="score-crowns">···</span>
+            </div>
+            <span class="score-divider">VS</span>
+            <div class="team-score">
+              <span id="red-score" class="score-num red">0</span>
+              <span id="red-crowns" class="score-crowns">···</span>
+            </div>
+          </div>
+          <div class="top-controls">
+            <button id="menu-btn" class="mini-wood-btn" type="button">모드/덱</button>
+            <button id="mute-btn" class="mini-wood-btn" type="button" aria-label="사운드 토글">🔊</button>
+          </div>
+        </div>
+
+        <!-- Right Countdown Timer & Fever Elixir Bottle -->
+        <div class="timer-col">
+          <div id="timer-plaque" class="wood-plaque timer-plaque">
+            <div id="timer-label" class="timer-label">남은 시간:</div>
+            <div id="timer-val" class="timer-val">2:00</div>
+          </div>
+          <div id="elixir-rate-badge" class="elixir-flask-badge">🧪 1x 엘릭서</div>
+        </div>
+      </header>
+
+      <!-- Optional Top Quick Deck Bar for Local 2-Player Split Touch -->
+      <div id="p2-bar">
+        <span id="p2-elixir" class="p2-elixir">2P 💧5</span>
+        <div id="p2-cards" class="p2-cards"></div>
+      </div>
+
+      <!-- Main Dirt Squid Court Canvas -->
+      <div id="arena-wrap">
+        <canvas id="arena-canvas"></canvas>
+        <div id="banner-layer">
+          <div id="big-banner" class="big-banner">GOAL!</div>
+          <div id="sub-banner" class="sub-banner">만세통 돌파 성공!</div>
+        </div>
+      </div>
+
+      <!-- Emote Quick-Chat Popover -->
+      <div id="emote-popover" class="wood-plaque">
+        <button class="emote-item" type="button" data-msg="만세~! 땅콩 골이다! 🙌">🙌 만세~!</button>
+        <button class="emote-item" type="button" data-msg="선 밟았다~! 라인 아웃! 👀">👀 선 밟았다!</button>
+        <button class="emote-item" type="button" data-msg="한발 뛰기! 철인 간다! ⚡">⚡ 철인 간다!</button>
+        <button class="emote-item" type="button" data-msg="천하장사 비켜라~! 💪">💪 천하장사!</button>
+        <button class="emote-item" type="button" data-msg="가위·바위·보! 심리전! ✌️">✌️ 가위바위보!</button>
+        <button class="emote-item" type="button" data-msg="오~ 수비 잘하는데?! 👍">👍 좋은 승부!</button>
+      </div>
+
+      <!-- Bottom Clash Royale Wooden Card Dock -->
+      <footer id="bottom-dock">
+        <div class="dock-left-col">
+          <button id="emote-btn" type="button" aria-label="감정표현 채팅">•••</button>
+          <div class="next-box">
+            <span class="next-label">Next:</span>
+            <div id="next-card-preview"></div>
+          </div>
+        </div>
+
+        <div class="dock-tray">
+          <div id="hand-cards" aria-label="보유 카드 4장"></div>
+          <div class="elixir-row">
+            <div id="elixir-num" class="elixir-orb">5</div>
+            <div class="elixir-track">
+              <div id="elixir-fill"></div>
+              <div class="elixir-ticks">
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <span class="elixir-max-label">Elixir 10</span>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      <!-- Drag Card Floating Ghost -->
+      <div id="drag-ghost"></div>
+
+      <!-- Clash Royale Arena Lobby Modal -->
+      <div id="lobby-modal" class="modal-backdrop">
+        <div class="wood-plaque modal-card">
+          <div class="lobby-header">
+            <span class="arena-tag">제1경기장 · 방과후 동네 흙마당</span>
+            <h1 class="lobby-title">오징어 땅콩 1:1</h1>
+            <p class="lobby-sub">클래시로얄 실시간 엘릭서 전략 × 전통 오징어 스포츠</p>
+          </div>
+
+          <div class="mode-grid" role="tablist" aria-label="대전 모드 선택">
+            <button class="mode-btn active" type="button" data-mode="clash">
+              <span class="m-icon">⚔️</span>
+              <span>클래시 1:1</span>
+              <small style="font-size:9px;opacity:0.8">실시간 3골승</small>
+            </button>
+            <button class="mode-btn" type="button" data-mode="inning">
+              <span class="m-icon">🔄</span>
+              <span>정통 공수교대</span>
+              <small style="font-size:9px;opacity:0.8">전반공격·후반수비</small>
+            </button>
+            <button class="mode-btn" type="button" data-mode="local2p">
+              <span class="m-icon">📱</span>
+              <span>같은 폰 2P</span>
+              <small style="font-size:9px;opacity:0.8">친구와 1:1 맞대결</small>
+            </button>
+          </div>
+
+          <div class="diff-row">
+            <span>라이벌 AI 난이도</span>
+            <div class="diff-pills">
+              <button class="diff-pill" type="button" data-diff="normal">동네 친구</button>
+              <button class="diff-pill active" type="button" data-diff="pro">골목 대장</button>
+              <button class="diff-pill" type="button" data-diff="champion">전국 챔피언</button>
+            </div>
+          </div>
+
+          <div class="rps-guide-box">
+            <div class="rps-row">
+              <span class="rps-pill">✂ 가위 (날쎈)</span>
+              <span>▶</span>
+              <span class="rps-pill">🖐 보 (똘똘이)</span>
+              <span>▶</span>
+              <span class="rps-pill">✊ 바위 (천하장사)</span>
+            </div>
+            <ul class="rules-bullets">
+              <li><strong>카드 드래그 배치:</strong> 좌·우 붉은 <strong>△ 강 건너기</strong> 루트로 뛰면 <strong>⚡철인(속도 폭발)</strong> 변신!</li>
+              <li><strong>선 밖 아웃(LINE OUT):</strong> 상성 <strong>CRITICAL!</strong> 펀치로 적을 분필선 밖으로 밀치면 즉시 아웃 + <strong>엘릭서 +1</strong>!</li>
+              <li><strong>유닛 터치 스킬:</strong> 필드의 내 캐릭터를 터치하면 <strong>제비스텝 / 어깨빵 / 속사</strong> 발동!</li>
+            </ul>
+          </div>
+
+          <div>
+            <div id="card-inspect-line" style="font-size:11px;color:#ffe082;margin-bottom:5px;min-height:28px">
+              <strong>출전 8장 순환 덱</strong> (카드를 눌러 특성을 확인하세요)
+            </div>
+            <div id="lobby-deck-strip" class="deck-strip"></div>
+          </div>
+
+          <button id="start-battle-btn" class="battle-cta" type="button">⚔️ 대전 시작! (BATTLE)</button>
+        </div>
+      </div>
+
+      <!-- Match Result Modal -->
+      <div id="result-modal" class="modal-backdrop hidden">
+        <div class="wood-plaque modal-card" style="text-align:center">
+          <span class="arena-tag">경기 종료 · WHISTLE!</span>
+          <h2 id="res-title" class="lobby-title" style="font-size:30px">🏆 만세! 승리!</h2>
+          <div id="res-score" style="font-size:22px;font-weight:900;color:#fff">최종 스코어 3 : 1</div>
+          <div id="res-stats" class="rps-guide-box" style="font-size:13px;font-weight:800"></div>
+          <div style="display:flex;gap:8px;margin-top:4px">
+            <button id="back-lobby-btn" class="mode-btn" type="button" style="flex:1;justify-content:center;font-size:13px">
+              모드/덱 변경
+            </button>
+            <button id="rematch-btn" class="battle-cta" type="button" style="flex:2;font-size:17px;padding:11px">
+              🔄 재대결!
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="audio.js"></script>
+  <script src="sprites.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

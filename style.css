@@ -1,0 +1,1089 @@
+/* 오징어 땅콩: 클래시 1:1 아레나 - Mobile Portrait Sports UI */
+:root {
+  --wood-dark: #3b2414;
+  --wood-mid: #5c3a21;
+  --wood-light: #7c5130;
+  --wood-highlight: #a06d43;
+  --wood-border: #221309;
+  --parchment: #efe3c8;
+  --parchment-dark: #d7c39c;
+  --ink: #1f140c;
+  --gold: #ffca28;
+  --gold-deep: #e09100;
+  --elixir: #e040fb;
+  --elixir-deep: #9c14b8;
+  --elixir-glow: #ff80ab;
+  --blue-team: #ffcf33;
+  --red-team: #ff4438;
+  --rps-scissors: #26a65b;
+  --rps-rock: #d96b27;
+  --rps-paper: #2980b9;
+  --rps-spell: #8e44ad;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #2b1d13 0%, #120c08 100%);
+  font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+  color: #fff6e5;
+  touch-action: none;
+}
+
+#app-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Mobile 9:16 Game Frame */
+#game-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 460px;
+  max-height: 920px;
+  display: flex;
+  flex-direction: column;
+  background: #6c4a2b;
+  overflow: hidden;
+  box-shadow: 0 18px 55px rgba(0, 0, 0, 0.78), 0 0 0 3px #2b190d;
+}
+
+@media (min-width: 500px) {
+  #game-frame {
+    height: min(96vh, 880px);
+    width: calc(min(96vh, 880px) * 0.54);
+    min-width: 370px;
+    border-radius: 22px;
+    border: 4px solid #351f10;
+  }
+}
+
+/* Wood Plank Texture Utility */
+.wood-plaque {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0px,
+      rgba(255, 255, 255, 0.03) 3px,
+      rgba(0, 0, 0, 0.05) 3px,
+      rgba(0, 0, 0, 0.05) 7px
+    ),
+    linear-gradient(180deg, #8c6239 0%, #634022 52%, #4a2d15 100%);
+  border: 2.5px solid var(--wood-border);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 226, 182, 0.38),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
+    0 4px 10px rgba(0, 0, 0, 0.48);
+  border-radius: 8px;
+}
+
+/* Top HUD Overlay */
+#top-hud {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+#top-hud button {
+  pointer-events: auto;
+}
+
+.player-plaque {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 54%;
+}
+
+.plaque-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 7px;
+}
+
+.role-shield {
+  width: 30px;
+  height: 32px;
+  border-radius: 6px 6px 14px 14px;
+  background: linear-gradient(180deg, #d83b2d 0%, #7d170f 100%);
+  border: 2px solid #ffd27d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+  flex-shrink: 0;
+}
+
+.plaque-titles {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.12;
+  min-width: 0;
+}
+
+.plaque-name {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff6df;
+  text-shadow: 0 1.5px 0 #1b0e05, 0 0 4px rgba(0,0,0,0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plaque-sub {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f3cfa4;
+  text-shadow: 0 1px 0 #1b0e05;
+}
+
+.trophy-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 900;
+  color: #ffe082;
+  text-shadow: 0 1.5px 0 #1b0e05;
+}
+
+/* Center Crown / Score Pill */
+.score-pillar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: auto;
+}
+
+.score-box {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #3c2414 0%, #23140a 100%);
+  border: 2px solid #c69253;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.55);
+}
+
+.team-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+.score-num {
+  font-size: 19px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-num.blue { color: #ffd740; text-shadow: 0 2px 0 #4d3200; }
+.score-num.red { color: #ff6e63; text-shadow: 0 2px 0 #4d0a06; }
+
+.score-crowns {
+  font-size: 10px;
+  letter-spacing: -1px;
+  margin-top: 1px;
+}
+
+.score-divider {
+  font-size: 12px;
+  font-weight: 900;
+  color: #c8a67c;
+}
+
+.top-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.mini-wood-btn {
+  background: linear-gradient(180deg, #744c29 0%, #4d3018 100%);
+  border: 1.5px solid #241307;
+  color: #ffe9c4;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+}
+
+.mini-wood-btn:active {
+  transform: translateY(1px);
+}
+
+/* Right Timer & Fever Elixir Bottle */
+.timer-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.timer-plaque {
+  padding: 4px 9px;
+  text-align: center;
+  min-width: 72px;
+}
+
+.timer-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ebd0aa;
+  line-height: 1;
+}
+
+.timer-val {
+  font-size: 20px;
+  font-weight: 900;
+  color: #fff8e7;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  text-shadow: 0 2px 0 #1f1107;
+}
+
+.timer-plaque.fever {
+  border-color: #ff80fc;
+  box-shadow: 0 0 12px rgba(224, 64, 251, 0.7), inset 0 1px 0 rgba(255,255,255,0.4);
+}
+
+.timer-plaque.fever .timer-val {
+  color: #ff9eff;
+}
+
+.elixir-flask-badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: rgba(34, 17, 10, 0.85);
+  border: 1.5px solid #a56441;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffdfb9;
+  white-space: nowrap;
+}
+
+.elixir-flask-badge.x2 {
+  background: linear-gradient(135deg, #6e1085, #b51cd6);
+  border-color: #ff99ff;
+  color: #ffffff;
+  animation: pulseBadge 0.9s infinite alternate;
+}
+
+@keyframes pulseBadge {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+
+/* Main Arena Canvas Container */
+#arena-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #7c5633;
+}
+
+#arena-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* Floating Big Center Announcements (GOAL!, CRITICAL, 2x ELIXIR, LINE OUT) */
+#banner-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 66px;
+}
+
+.big-banner {
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #ffca28;
+  -webkit-text-stroke: 2.5px #251305;
+  text-shadow:
+    0 4px 0 #5b2c06,
+    0 8px 18px rgba(0, 0, 0, 0.72);
+  transform: scale(0.4);
+  opacity: 0;
+  transition: transform 0.24s cubic-bezier(0.18, 1.4, 0.4, 1), opacity 0.18s ease;
+}
+
+.big-banner.show {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.sub-banner {
+  margin-top: 2px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(27, 14, 6, 0.88);
+  border: 2px solid #ffd54f;
+  color: #fff5d6;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.55);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: all 0.22s ease;
+}
+
+.sub-banner.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Emote Speech Bubbles on Field */
+.emote-toast {
+  position: absolute;
+  z-index: 26;
+  background: #fffdf7;
+  color: #1e130a;
+  border: 2.5px solid #231409;
+  border-radius: 16px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.45);
+  pointer-events: none;
+  animation: popEmote 2.2s forwards;
+}
+
+.emote-toast.player {
+  bottom: 14px;
+  left: 14px;
+  border-bottom-left-radius: 3px;
+}
+
+.emote-toast.enemy {
+  top: 64px;
+  right: 14px;
+  border-top-right-radius: 3px;
+  background: #ffeef0;
+}
+
+@keyframes popEmote {
+  0% { transform: scale(0.4) translateY(8px); opacity: 0; }
+  14% { transform: scale(1.06) translateY(0); opacity: 1; }
+  22% { transform: scale(1); opacity: 1; }
+  82% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.85) translateY(-6px); opacity: 0; }
+}
+
+/* Bottom Clash Royale Wooden Deck Dock */
+#bottom-dock {
+  position: relative;
+  z-index: 30;
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 7px 8px 8px 7px;
+  background:
+    linear-gradient(180deg, #5d3b20 0%, #3d2412 45%, #2a170b 100%);
+  border-top: 3.5px solid #201107;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 220, 173, 0.3),
+    0 -6px 16px rgba(0, 0, 0, 0.6);
+}
+
+/* Left Side Column: Emote Bubble + Next Card */
+.dock-left-col {
+  width: 60px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+#emote-btn {
+  width: 48px;
+  height: 36px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #f5ead2 0%, #d4be96 100%);
+  border: 2.5px solid #241409;
+  box-shadow: 0 3px 0 #1c0f06, inset 0 1px 0 #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+  color: #2c1b0e;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+#emote-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1c0f06;
+}
+
+.next-box {
+  width: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.next-label {
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffe7bf;
+  text-shadow: 0 1.5px 0 #160c05;
+  letter-spacing: 0.3px;
+}
+
+#next-card-preview {
+  width: 50px;
+  height: 58px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #efe2c4 0%, #cfb88d 100%);
+  border: 2px solid #241409;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 3px 6px rgba(0,0,0,0.5);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  overflow: hidden;
+}
+
+#next-card-preview .mini-cost {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff80fc, #aa00c7);
+  border: 1.5px solid #270630;
+  font-size: 9px;
+  font-weight: 900;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#next-card-preview .mini-art {
+  width: 34px;
+  height: 34px;
+}
+
+#next-card-preview .mini-name {
+  font-size: 9px;
+  font-weight: 900;
+  color: #26160a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Right Main Tray: 4 Hand Cards + 10-Elixir Bar */
+.dock-tray {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 10px;
+  background:
+    linear-gradient(180deg, #321d0f 0%, #231309 100%);
+  border: 2px solid #6e4826;
+  box-shadow: inset 0 3px 8px rgba(0,0,0,0.65);
+}
+
+#hand-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.hand-card {
+  position: relative;
+  height: 98px;
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 50% 38%, #fbf3e0 0%, #e5d2ab 75%, #cbb282 100%);
+  border: 2.5px solid #221308;
+  box-shadow:
+    0 4px 0 #180c04,
+    0 6px 10px rgba(0,0,0,0.5),
+    inset 0 1.5px 0 rgba(255,255,255,0.75);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 3px 4px;
+  cursor: grab;
+  transition: transform 0.14s cubic-bezier(0.2, 1.3, 0.4, 1), filter 0.14s ease, box-shadow 0.14s ease;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.hand-card.selected {
+  transform: translateY(-9px) scale(1.04);
+  border-color: #ffd54f;
+  box-shadow:
+    0 0 0 2px #ffca28,
+    0 10px 18px rgba(0, 0, 0, 0.68);
+  z-index: 5;
+}
+
+.hand-card.locked {
+  filter: grayscale(0.55) brightness(0.72);
+  cursor: not-allowed;
+}
+
+.card-elixir-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(224, 64, 251, 0.18);
+  pointer-events: none;
+  transition: height 0.1s linear;
+}
+
+.card-top-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+}
+
+.card-cost-drop {
+  width: 21px;
+  height: 21px;
+  border-radius: 50% 50% 50% 14%;
+  transform: rotate(-45deg);
+  background: radial-gradient(circle at 35% 35%, #ff8cf9 0%, #d500f9 55%, #7b0099 100%);
+  border: 1.8px solid #2a0536;
+  box-shadow: 0 2px 3px rgba(0,0,0,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.card-cost-drop span {
+  transform: rotate(45deg);
+  font-size: 12px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 1px 2px #2b0038;
+}
+
+.card-rps-tag {
+  font-size: 11px;
+  font-weight: 900;
+  color: #1f1208;
+  padding: 1px 5px;
+  border-radius: 4px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.card-rps-tag.scissors { background: rgba(38, 166, 91, 0.24); color: #0e5a2f; }
+.card-rps-tag.rock { background: rgba(217, 107, 39, 0.25); color: #7a3106; }
+.card-rps-tag.paper { background: rgba(41, 128, 185, 0.24); color: #0d466e; }
+.card-rps-tag.spell { background: rgba(142, 68, 173, 0.25); color: #52176e; }
+
+.card-art-box {
+  width: 50px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.card-art-box svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.card-bottom-name {
+  font-size: 11px;
+  font-weight: 900;
+  color: #201207;
+  line-height: 1.25;
+  padding-bottom: 1px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+  z-index: 2;
+}
+
+/* Clash Royale 10-Segment Elixir Bar */
+.elixir-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.elixir-orb {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #ff99ff 0%, #e040fb 52%, #7c0896 100%);
+  border: 2px solid #24072b;
+  box-shadow: 0 2px 6px rgba(224, 64, 251, 0.55), inset 0 1.5px 2px rgba(255,255,255,0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 1.5px 2px #290333;
+  flex-shrink: 0;
+}
+
+.elixir-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 18px;
+  border-radius: 9px;
+  background: #170d1a;
+  border: 2px solid #4d2c3d;
+  overflow: hidden;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,0.8);
+}
+
+#elixir-fill {
+  height: 100%;
+  width: 50%;
+  background: linear-gradient(180deg, #ff8cf7 0%, #d500f9 50%, #8e00b8 100%);
+  box-shadow: 0 0 10px rgba(224, 64, 251, 0.75);
+  transition: width 0.06s linear;
+}
+
+.elixir-ticks {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  pointer-events: none;
+}
+
+.elixir-ticks span {
+  border-right: 1.5px solid rgba(20, 8, 25, 0.68);
+}
+
+.elixir-ticks span:last-child {
+  border-right: none;
+}
+
+.elixir-max-label {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  font-weight: 900;
+  color: rgba(255, 235, 255, 0.85);
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+
+/* Emote Picker Popover */
+#emote-popover {
+  position: absolute;
+  bottom: 132px;
+  left: 10px;
+  z-index: 40;
+  width: 224px;
+  padding: 8px;
+  display: none;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+#emote-popover.open {
+  display: grid;
+}
+
+.emote-item {
+  background: linear-gradient(180deg, #faf0da 0%, #dec79c 100%);
+  border: 2px solid #2a170a;
+  border-radius: 8px;
+  padding: 6px 6px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #241409;
+  cursor: pointer;
+  text-align: center;
+}
+
+.emote-item:active {
+  transform: scale(0.96);
+}
+
+/* Floating Drag Ghost Card */
+#drag-ghost {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  width: 62px;
+  height: 72px;
+  margin-left: -31px;
+  margin-top: -54px;
+  border-radius: 10px;
+  background: rgba(255, 245, 222, 0.92);
+  border: 2.5px solid #ffd54f;
+  box-shadow: 0 10px 24px rgba(0,0,0,0.65);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+
+/* Modal / Clash Royale Lobby & Match Result Overlay */
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: rgba(15, 9, 5, 0.76);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.modal-backdrop.hidden {
+  display: none;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 376px;
+  max-height: 94%;
+  overflow-y: auto;
+  padding: 12px 13px;
+  border-radius: 16px;
+  color: #fff5e4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lobby-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.arena-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(25, 13, 6, 0.7);
+  border: 1.5px solid #d49e5d;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffd996;
+}
+
+.lobby-title {
+  margin: 1px 0 0;
+  font-size: 24px;
+  font-weight: 900;
+  color: #ffd54f;
+  -webkit-text-stroke: 1.3px #251305;
+  text-shadow: 0 3px 0 #3f2008;
+}
+
+.lobby-sub {
+  margin: 0;
+  font-size: 11.5px;
+  color: #f3d8b6;
+  font-weight: 700;
+}
+
+/* Mode Selector Tabs */
+.mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.mode-btn {
+  padding: 6px 4px;
+  border-radius: 9px;
+  background: rgba(27, 15, 7, 0.65);
+  border: 2px solid #754e2b;
+  color: #ebd2b2;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  text-align: center;
+}
+
+.mode-btn .m-icon {
+  font-size: 15px;
+}
+
+.mode-btn.active {
+  background: linear-gradient(180deg, #b8732a 0%, #7c4714 100%);
+  border-color: #ffe082;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(255, 202, 40, 0.35);
+}
+
+/* RPS Triangle Box */
+.rps-guide-box {
+  background: rgba(24, 13, 6, 0.65);
+  border: 1.5px solid #7c522d;
+  border-radius: 10px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rps-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.rps-pill {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #efe2c4;
+  color: #231308;
+  border: 1.5px solid #231308;
+  white-space: nowrap;
+}
+
+.rules-bullets {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #f7e4c8;
+}
+
+.rules-bullets strong {
+  color: #ffd54f;
+}
+
+/* Deck Mini Grid in Lobby */
+.deck-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.deck-mini-item {
+  background: linear-gradient(180deg, #f5e9ce 0%, #d5be93 100%);
+  color: #221308;
+  border: 1.8px solid #241408;
+  border-radius: 7px;
+  padding: 4px 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  cursor: pointer;
+}
+
+.deck-mini-item .dm-top {
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.deck-mini-item .dm-name {
+  font-size: 10px;
+  font-weight: 900;
+  margin-top: 1px;
+}
+
+.deck-mini-item .dm-role {
+  font-size: 9px;
+  color: #5c3c1e;
+  font-weight: 800;
+}
+
+/* Clash Royale Golden Battle Button */
+.battle-cta {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffe066 0%, #ffb300 52%, #e08600 100%);
+  border: 3px solid #2b1604;
+  box-shadow:
+    0 5px 0 #593204,
+    0 8px 18px rgba(0, 0, 0, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.7);
+  font-size: 20px;
+  font-weight: 900;
+  color: #291504;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+}
+
+.battle-cta:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #593204;
+}
+
+/* Difficulty Row */
+.diff-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.diff-pills {
+  display: flex;
+  gap: 4px;
+}
+
+.diff-pill {
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(25, 13, 6, 0.7);
+  border: 1.5px solid #754e2b;
+  color: #e6cbb0;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.diff-pill.active {
+  background: #ffd54f;
+  color: #251305;
+  border-color: #251305;
+}
+
+/* Top P2 Quick Bar for Local 2-Player Mode */
+#p2-bar {
+  position: absolute;
+  top: 56px;
+  left: 6px;
+  right: 6px;
+  z-index: 22;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  background: rgba(45, 14, 12, 0.88);
+  border: 2px solid #ff6e63;
+}
+
+#p2-bar.active {
+  display: flex;
+}
+
+.p2-cards {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+
+.p2-btn {
+  flex: 1;
+  padding: 4px 3px;
+  border-radius: 6px;
+  background: #ffe7e4;
+  border: 1.5px solid #3a0d0a;
+  color: #2a0a08;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  text-align: center;
+}
+
+.p2-btn.selected {
+  background: #ffd54f;
+  transform: scale(1.05);
+}
+
+.p2-btn.locked {
+  opacity: 0.45;
+}
+
+.p2-elixir {
+  font-size: 12px;
+  font-weight: 900;
+  color: #ff99ff;
+  padding: 0 5px;
+  white-space: nowrap;
+}
