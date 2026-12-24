@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>오징어 땅콩: 클래시 1:1 모바일 스포츠 대전</title>
-  <meta name="description" content="클래시로얄 실시간 엘릭서·덱 순환과 전통 오징어 땅콩 규칙(가위바위보 상성, 강 건너기 철인 변신, 분필선 밖 라인아웃, 상통 골)을 결합한 1:1 모바일 스포츠 대전 게임" />
+  <title>오징어 땅콩 – 정통 골목 공수전</title>
+  <meta name="description" content="정통 오징어 땅콩 규칙(깽깽이 출발, 강 건너 암행어사, 선 밖 밀어내기·끌어당기기 아웃, 만세통 득점, 전·후반 공수교대)에 실시간 카드 전략과 웅장한 국악 배경음을 더한 모바일 대전 게임" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='52' font-size='52'>🦑</text></svg>" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -42,6 +42,7 @@
           </div>
           <div class="top-controls">
             <button id="menu-btn" class="mini-wood-btn" type="button">모드/덱</button>
+            <button id="music-btn" class="mini-wood-btn" type="button" aria-label="배경음 토글">🎵</button>
             <button id="mute-btn" class="mini-wood-btn" type="button" aria-label="사운드 토글">🔊</button>
           </div>
         </div>
@@ -50,9 +51,9 @@
         <div class="timer-col">
           <div id="timer-plaque" class="wood-plaque timer-plaque">
             <div id="timer-label" class="timer-label">남은 시간:</div>
-            <div id="timer-val" class="timer-val">2:00</div>
+            <div id="timer-val" class="timer-val">1:30</div>
           </div>
-          <div id="elixir-rate-badge" class="elixir-flask-badge">🧪 1x 엘릭서</div>
+          <div id="elixir-rate-badge" class="elixir-flask-badge">🧪 1x</div>
         </div>
       </header>
 
@@ -75,7 +76,7 @@
       <div id="emote-popover" class="wood-plaque">
         <button class="emote-item" type="button" data-msg="만세~! 땅콩 골이다! 🙌">🙌 만세~!</button>
         <button class="emote-item" type="button" data-msg="선 밟았다~! 라인 아웃! 👀">👀 선 밟았다!</button>
-        <button class="emote-item" type="button" data-msg="한발 뛰기! 철인 간다! ⚡">⚡ 철인 간다!</button>
+        <button class="emote-item" type="button" data-msg="강 건넜다! 암행어사 출두요~! 👑">👑 암행어사!</button>
         <button class="emote-item" type="button" data-msg="천하장사 비켜라~! 💪">💪 천하장사!</button>
         <button class="emote-item" type="button" data-msg="가위·바위·보! 심리전! ✌️">✌️ 가위바위보!</button>
         <button class="emote-item" type="button" data-msg="오~ 수비 잘하는데?! 👍">👍 좋은 승부!</button>
@@ -110,30 +111,25 @@
       <!-- Drag Card Floating Ghost -->
       <div id="drag-ghost"></div>
 
-      <!-- Clash Royale Arena Lobby Modal -->
+      <!-- Lobby Modal -->
       <div id="lobby-modal" class="modal-backdrop">
         <div class="wood-plaque modal-card">
           <div class="lobby-header">
             <span class="arena-tag">제1경기장 · 방과후 동네 흙마당</span>
-            <h1 class="lobby-title">오징어 땅콩 1:1</h1>
-            <p class="lobby-sub">클래시로얄 실시간 엘릭서 전략 × 전통 오징어 스포츠</p>
+            <h1 class="lobby-title">오징어 땅콩</h1>
+            <p class="lobby-sub">정통 골목 규칙 × 실시간 카드 전략 · 자진모리 국악 배틀</p>
           </div>
 
           <div class="mode-grid" role="tablist" aria-label="대전 모드 선택">
-            <button class="mode-btn active" type="button" data-mode="clash">
-              <span class="m-icon">⚔️</span>
-              <span>클래시 1:1</span>
-              <small style="font-size:9px;opacity:0.8">실시간 3골승</small>
-            </button>
-            <button class="mode-btn" type="button" data-mode="inning">
-              <span class="m-icon">🔄</span>
-              <span>정통 공수교대</span>
-              <small style="font-size:9px;opacity:0.8">전반공격·후반수비</small>
+            <button class="mode-btn active" type="button" data-mode="classic">
+              <span class="m-icon">🦑</span>
+              <span>정통 오징어 땅콩</span>
+              <small style="font-size:9px;opacity:0.8">전반 공격 · 후반 수비 vs AI</small>
             </button>
             <button class="mode-btn" type="button" data-mode="local2p">
               <span class="m-icon">📱</span>
               <span>같은 폰 2P</span>
-              <small style="font-size:9px;opacity:0.8">친구와 1:1 맞대결</small>
+              <small style="font-size:9px;opacity:0.8">친구와 공수교대 맞대결</small>
             </button>
           </div>
 
@@ -155,9 +151,9 @@
               <span class="rps-pill">✊ 바위 (천하장사)</span>
             </div>
             <ul class="rules-bullets">
-              <li><strong>카드 드래그 배치:</strong> 좌·우 붉은 <strong>△ 강 건너기</strong> 루트로 뛰면 <strong>⚡철인(속도 폭발)</strong> 변신!</li>
-              <li><strong>선 밖 아웃(LINE OUT):</strong> 상성 <strong>CRITICAL!</strong> 펀치로 적을 분필선 밖으로 밀치면 즉시 아웃 + <strong>엘릭서 +1</strong>!</li>
-              <li><strong>유닛 터치 스킬:</strong> 필드의 내 캐릭터를 터치하면 <strong>제비스텝 / 어깨빵 / 속사</strong> 발동!</li>
+              <li><strong>🦶 공격편:</strong> 바깥마당에서 <strong>깽깽이(한 발)</strong>로 출발 → 문(입구)으로 들어가거나 좌·우 <strong>△ 강</strong>을 건너면 <strong>👑 암행어사(두 발)</strong>!</li>
+              <li><strong>🛡 수비편:</strong> 오징어 안에서만 움직여요. 선 밖으로 <strong>밀어내거나</strong> 안으로 <strong>끌어당기면 아웃</strong>! (깽깽이는 크리티컬 한 방에 넘어짐)</li>
+              <li><strong>🙌 만세!</strong> 공격수가 머리의 <strong>만세통</strong>을 밟으면 득점. 90초 전반 뒤 <strong>공수교대</strong>, 동점이면 아웃 수로 판정.</li>
             </ul>
           </div>
 

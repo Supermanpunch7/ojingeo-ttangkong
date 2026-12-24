@@ -9,7 +9,7 @@ window.CARD_CATALOG = [
     cost: 3,
     type: 'unit',
     role: '초고속 골 러너',
-    desc: '빠른 발로 강(△)을 뛰어넘어 철인이 됩니다. [보] 상대로 2.2배 크리티컬!',
+    desc: '날쌘 깽깽이로 강(△)을 건너 단숨에 암행어사가 됩니다. [보] 상대로 2.2배 크리티컬!',
     hp: 390,
     dmg: 88,
     speed: 0.145,
@@ -30,7 +30,7 @@ window.CARD_CATALOG = [
     cost: 4,
     type: 'unit',
     role: '강펀치 밀치기 탱커',
-    desc: '묵직한 주먹으로 적을 분필선 밖(LINE OUT)으로 날려버립니다. [가위] 카운터!',
+    desc: '묵직한 어깨로 적을 선 밖으로 밀어내거나 안으로 끌어당겨 아웃! [가위] 카운터!',
     hp: 920,
     dmg: 145,
     speed: 0.078,
@@ -73,8 +73,8 @@ window.CARD_CATALOG = [
     rpsKor: '바위',
     cost: 5,
     type: 'unit',
-    role: '골대 직진 공성러너',
-    desc: '클래시 자이언트/호그 포지션! 수비 시비를 무시하고 오직 골대(상통)만 돌파합니다.',
+    role: '만세통 직진 돌격수',
+    desc: '싸움은 무시하고 오직 만세통만 보고 직진! 수비 때는 버티는 벽 역할.',
     hp: 1120,
     dmg: 165,
     speed: 0.086,
@@ -139,8 +139,8 @@ window.CARD_CATALOG = [
     cost: 2,
     type: 'spell',
     spellKind: 'knock_wave',
-    role: '선 밖 밀치기 스펠',
-    desc: '지정 위치에 흙먼지 회오리를 일으켜 적들을 바깥 분필선(LINE OUT!) 쪽으로 밀쳐냅니다.',
+    role: '선 넘기기 스펠',
+    desc: '흙먼지 회오리로 적을 분필선 너머로 날려 보냅니다. 선을 넘으면 아웃!',
     radius: 0.135,
     dmg: 115,
     knockPower: 0.145
@@ -153,8 +153,8 @@ window.CARD_CATALOG = [
     cost: 2,
     type: 'spell',
     spellKind: 'rage',
-    role: '철인 광폭화 물약',
-    desc: '범위 내 아군을 즉시 [철인] 상태로 각성시켜 이동·공격속도를 +45% 폭발시킵니다!',
+    role: '암행어사 각성 물약',
+    desc: '범위 내 깽깽이 아군을 즉시 [암행어사]로 각성시키고 이동·공격속도 +45%!',
     radius: 0.155,
     duration: 4.2
   }
@@ -288,63 +288,84 @@ window.getCardSVG = function (cardId) {
   }
 };
 
-// Court Normalized Geometry Constants (0..1 logical space)
+// ─────────────────────────────────────────────────────────────
+// 정통 오징어 땅콩 판 기하 (0..1 정규 좌표)
+//  머리(만세통 원) → 세모통/오징어 몸통(삼각형) → 허리(목) → 수비 권길(네모) → 문(입구)
+//  바깥 = 바깥마당. 공격편은 바깥에서 깽깽이, 허리(강)를 건너면 암행어사(두 발).
+// ─────────────────────────────────────────────────────────────
 window.COURT_GEO = {
-  topCircle: { x: 0.50, y: 0.175, r: 0.082 },
-  apex: { x: 0.50, y: 0.224 },
-  triLeft: { x: 0.11, y: 0.45 },
-  triRight: { x: 0.89, y: 0.45 },
-  bridgeLeft: 0.425,
-  bridgeRight: 0.575,
-  bridgeTop: 0.445,
-  bridgeBottom: 0.525,
-  sqLeft: 0.11,
-  sqRight: 0.89,
-  sqTop: 0.525,
-  sqBottom: 0.855,
-  gateBottom: 0.935,
-  leftRiverJump: { x: 0.168, y: 0.485 },
-  rightRiverJump: { x: 0.832, y: 0.485 },
-  bottomGoal: { x: 0.50, y: 0.895, r: 0.078 }
+  circle: { x: 0.5, y: 0.215, r: 0.078 }, // r 은 가로폭 기준 (상단 HUD 아래 완전 노출)
+  triBaseY: 0.485,
+  triLeft: 0.16,
+  triRight: 0.84,
+  neckLeft: 0.43,
+  neckRight: 0.57,
+  neckTop: 0.485,
+  neckBottom: 0.555,
+  sqLeft: 0.2,
+  sqRight: 0.8,
+  sqTop: 0.555,
+  sqBottom: 0.87,
+  doorLeft: 0.42,
+  doorRight: 0.58,
+  waistY: 0.52, // 강(허리) 기준선: 공격편이 이 선을 넘어 올라가면 암행어사
+  riverLeft: { x: 0.27, y: 0.52 },
+  riverRight: { x: 0.73, y: 0.52 }
 };
 
-// Check whether normalized point (x, y) is inside valid white chalk court lines
-window.isInsideChalkCourt = function (x, y, allowOuterMargin = 0) {
+// 캔버스 세로/가로 비율 (원 판정을 화면 비율에 맞추기 위함). bakeCourtCanvas 에서 갱신.
+window.COURT_ASPECT = 1.4;
+
+window.getApexY = function () {
   const g = window.COURT_GEO;
-  const m = allowOuterMargin;
-  // 1. Top Circle (상통)
-  const dxC = x - g.topCircle.x;
-  const dyC = y - g.topCircle.y;
-  if (dxC * dxC + dyC * dyC <= (g.topCircle.r + m) * (g.topCircle.r + m)) {
-    return true;
-  }
-  // 2. Upper Triangle (오징어 몸통): apex (0.50, 0.18) to y = 0.445
-  if (y >= g.apex.y - 0.02 - m && y <= g.triLeft.y + m) {
-    const t = Math.max(0, Math.min(1, (y - (g.apex.y - 0.01)) / (g.triLeft.y - (g.apex.y - 0.01))));
-    const halfW = t * 0.39 + 0.04 + m;
+  return g.circle.y + g.circle.r / window.COURT_ASPECT;
+};
+
+window.isInCircle = function (x, y, scale = 1) {
+  const c = window.COURT_GEO.circle;
+  const dx = x - c.x;
+  const dy = (y - c.y) * window.COURT_ASPECT;
+  const r = c.r * scale;
+  return dx * dx + dy * dy <= r * r;
+};
+
+// 분필선 안(오징어 안)인지 판정
+window.isInsideChalkCourt = function (x, y) {
+  const g = window.COURT_GEO;
+  if (window.isInCircle(x, y)) return true;
+  const apexY = window.getApexY();
+  if (y >= apexY && y <= g.triBaseY) {
+    const t = (y - apexY) / (g.triBaseY - apexY);
+    const halfW = t * (0.5 - g.triLeft);
     if (Math.abs(x - 0.5) <= halfW) return true;
   }
-  // 3. Central Bridge (중앙 목) OR Left/Right River Jump corridors (강 건너기 점프 구간)
-  if (y >= g.bridgeTop - 0.015 && y <= g.bridgeBottom + 0.015) {
-    if (x >= g.bridgeLeft - m && x <= g.bridgeRight + m) return true;
-    if (Math.abs(x - g.leftRiverJump.x) <= 0.075 + m) return true;
-    if (Math.abs(x - g.rightRiverJump.x) <= 0.075 + m) return true;
-  }
-  // 4. Lower Square + Bottom Gate (수비 권길 + 문)
-  if (y >= g.sqTop - m && y <= g.gateBottom + m) {
-    if (x >= g.sqLeft - m && x <= g.sqRight + m) return true;
-  }
+  if (y >= g.neckTop && y <= g.neckBottom && x >= g.neckLeft && x <= g.neckRight) return true;
+  if (y >= g.sqTop && y <= g.sqBottom && x >= g.sqLeft && x <= g.sqRight) return true;
   return false;
 };
 
-// Bake rich Korean schoolyard dirt court + chalk lines + glowing red triangles onto offscreen canvas
+// 오징어 도형 경로 (겹치지 않는 하위 경로들 → evenodd 클립 가능)
+window.traceCourtPath = function (ctx, w, h) {
+  const g = window.COURT_GEO;
+  const apexY = window.getApexY();
+  ctx.moveTo(g.circle.x * w + g.circle.r * w, g.circle.y * h);
+  ctx.arc(g.circle.x * w, g.circle.y * h, g.circle.r * w, 0, Math.PI * 2);
+  ctx.moveTo(0.5 * w, apexY * h);
+  ctx.lineTo(g.triRight * w, g.triBaseY * h);
+  ctx.lineTo(g.triLeft * w, g.triBaseY * h);
+  ctx.closePath();
+  ctx.rect(g.neckLeft * w, g.neckTop * h, (g.neckRight - g.neckLeft) * w, (g.neckBottom - g.neckTop) * h);
+  ctx.rect(g.sqLeft * w, g.sqTop * h, (g.sqRight - g.sqLeft) * w, (g.sqBottom - g.sqTop) * h);
+};
+
+// 흙마당 + 분필 오징어 판 + 붉은 △ 표식을 오프스크린 캔버스에 굽기
 window.bakeCourtCanvas = function (w, h) {
+  window.COURT_ASPECT = h / Math.max(1, w);
   const off = document.createElement('canvas');
   off.width = w;
   off.height = h;
   const ctx = off.getContext('2d');
 
-  // 1. Base Earth Gradient (Warm afternoon schoolyard dirt)
   const bg = ctx.createRadialGradient(w * 0.5, h * 0.46, w * 0.08, w * 0.5, h * 0.5, h * 0.72);
   bg.addColorStop(0, '#9c6f44');
   bg.addColorStop(0.55, '#825934');
@@ -352,14 +373,12 @@ window.bakeCourtCanvas = function (w, h) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Deterministic pseudo-random helper so resize doesn't flicker
   let seed = 1337;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
 
-  // 2. Soil patches, scuff marks & footprints
   for (let i = 0; i < 240; i++) {
     const px = rand() * w;
     const py = rand() * h;
@@ -374,8 +393,6 @@ window.bakeCourtCanvas = function (w, h) {
     ctx.fill();
     ctx.restore();
   }
-
-  // Tiny pebbles & dirt cracks
   for (let i = 0; i < 150; i++) {
     const px = rand() * w;
     const py = rand() * h;
@@ -393,18 +410,18 @@ window.bakeCourtCanvas = function (w, h) {
   const g = window.COURT_GEO;
   const X = (nx) => nx * w;
   const Y = (ny) => ny * h;
+  const apexY = window.getApexY();
+  const lw = Math.max(3.2, w * 0.011);
 
-  // Helper to draw textured hand-drawn chalk stroke
-  const chalkLine = (x1, y1, x2, y2, width = 4.2) => {
+  const chalkLine = (x1, y1, x2, y2, width = lw) => {
     ctx.save();
+    ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(255, 250, 238, 0.24)';
     ctx.lineWidth = width + 5;
-    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
-
     ctx.strokeStyle = 'rgba(248, 243, 230, 0.92)';
     ctx.lineWidth = width;
     ctx.beginPath();
@@ -414,69 +431,56 @@ window.bakeCourtCanvas = function (w, h) {
     ctx.restore();
   };
 
-  const chalkCircle = (cx, cy, r, width = 4.2) => {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 250, 238, 0.22)';
-    ctx.lineWidth = width + 5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(248, 243, 230, 0.93)';
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  };
-
-  // Subtle shaded interior tint for court zones
-  ctx.fillStyle = 'rgba(255, 236, 205, 0.05)';
-  ctx.beginPath();
-  ctx.moveTo(X(g.apex.x), Y(g.apex.y));
-  ctx.lineTo(X(g.triRight.x), Y(g.triRight.y));
-  ctx.lineTo(X(g.triLeft.x), Y(g.triLeft.y));
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillRect(X(g.sqLeft), Y(g.sqTop), X(g.sqRight - g.sqLeft), Y(g.gateBottom - g.sqTop));
-
-  // 3. Draw Authentic Squid Game Chalk Lines
-  // Top Goal Circle (상통)
-  chalkCircle(X(g.topCircle.x), Y(g.topCircle.y), X(g.topCircle.r));
-
-  // Upper Triangle (오징어 몸통)
-  chalkLine(X(g.apex.x), Y(g.apex.y), X(g.triLeft.x), Y(g.triLeft.y));
-  chalkLine(X(g.apex.x), Y(g.apex.y), X(g.triRight.x), Y(g.triRight.y));
-  // Bottom edge of triangle with central neck opening
-  chalkLine(X(g.triLeft.x), Y(g.triLeft.y), X(g.bridgeLeft), Y(g.triLeft.y));
-  chalkLine(X(g.bridgeRight), Y(g.triRight.y), X(g.triRight.x), Y(g.triRight.y));
-
-  // Central Neck / Bridge walls (중앙 다리)
-  chalkLine(X(g.bridgeLeft), Y(g.bridgeTop), X(g.bridgeLeft), Y(g.bridgeBottom));
-  chalkLine(X(g.bridgeRight), Y(g.bridgeTop), X(g.bridgeRight), Y(g.bridgeBottom));
-
-  // Lower Square (수비 권길) with central neck opening at top
-  chalkLine(X(g.sqLeft), Y(g.sqTop), X(g.bridgeLeft), Y(g.sqTop));
-  chalkLine(X(g.bridgeRight), Y(g.sqTop), X(g.sqRight), Y(g.sqTop));
-  chalkLine(X(g.sqLeft), Y(g.sqTop), X(g.sqLeft), Y(g.gateBottom));
-  chalkLine(X(g.sqRight), Y(g.sqTop), X(g.sqRight), Y(g.gateBottom));
-
-  // Bottom Gate Corridor (문) with center door gap
-  chalkLine(X(g.sqLeft), Y(g.sqBottom), X(0.42), Y(g.sqBottom));
-  chalkLine(X(0.58), Y(g.sqBottom), X(g.sqRight), Y(g.sqBottom));
-  chalkLine(X(g.sqLeft), Y(g.gateBottom), X(g.sqRight), Y(g.gateBottom));
-
-  // Bottom Home Goal Arc inside 문
+  // 오징어 안쪽 은은한 톤
   ctx.save();
-  ctx.strokeStyle = 'rgba(255, 215, 64, 0.45)';
-  ctx.lineWidth = 3;
-  ctx.setLineDash([6, 5]);
+  ctx.fillStyle = 'rgba(255, 236, 205, 0.07)';
   ctx.beginPath();
-  ctx.arc(X(g.bottomGoal.x), Y(g.bottomGoal.y), X(g.bottomGoal.r), Math.PI, 0);
+  window.traceCourtPath(ctx, w, h);
+  ctx.fill('evenodd');
+  ctx.restore();
+
+  // 머리 원 (만세통)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 250, 238, 0.22)';
+  ctx.lineWidth = lw + 5;
+  ctx.beginPath();
+  ctx.arc(X(g.circle.x), Y(g.circle.y), X(g.circle.r), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(248, 243, 230, 0.93)';
+  ctx.lineWidth = lw;
   ctx.stroke();
   ctx.restore();
 
-  // 4. Glowing Red Neon/Chalk Triangles (△) matching Reference Image 1
+  // 삼각형 몸통
+  chalkLine(X(0.5), Y(apexY), X(g.triLeft), Y(g.triBaseY));
+  chalkLine(X(0.5), Y(apexY), X(g.triRight), Y(g.triBaseY));
+  chalkLine(X(g.triLeft), Y(g.triBaseY), X(g.neckLeft), Y(g.triBaseY));
+  chalkLine(X(g.neckRight), Y(g.triBaseY), X(g.triRight), Y(g.triBaseY));
+  // 허리(목)
+  chalkLine(X(g.neckLeft), Y(g.neckTop), X(g.neckLeft), Y(g.neckBottom));
+  chalkLine(X(g.neckRight), Y(g.neckTop), X(g.neckRight), Y(g.neckBottom));
+  // 네모 몸통 (수비 권길)
+  chalkLine(X(g.sqLeft), Y(g.sqTop), X(g.neckLeft), Y(g.sqTop));
+  chalkLine(X(g.neckRight), Y(g.sqTop), X(g.sqRight), Y(g.sqTop));
+  chalkLine(X(g.sqLeft), Y(g.sqTop), X(g.sqLeft), Y(g.sqBottom));
+  chalkLine(X(g.sqRight), Y(g.sqTop), X(g.sqRight), Y(g.sqBottom));
+  // 아랫변 + 문(입구) 틈
+  chalkLine(X(g.sqLeft), Y(g.sqBottom), X(g.doorLeft), Y(g.sqBottom));
+  chalkLine(X(g.doorRight), Y(g.sqBottom), X(g.sqRight), Y(g.sqBottom));
+
+  // 강(허리) 기준 점선 — 바깥마당 좌·우
+  ctx.save();
+  ctx.strokeStyle = 'rgba(120, 200, 255, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(X(0.02), Y(g.waistY));
+  ctx.lineTo(X(g.neckLeft - 0.01), Y(g.waistY));
+  ctx.moveTo(X(g.neckRight + 0.01), Y(g.waistY));
+  ctx.lineTo(X(0.98), Y(g.waistY));
+  ctx.stroke();
+  ctx.restore();
+
   const drawRedTriangle = (cx, cy, size) => {
     ctx.save();
     ctx.shadowColor = '#ff2a1a';
@@ -491,14 +495,10 @@ window.bakeCourtCanvas = function (w, h) {
     ctx.stroke();
     ctx.restore();
   };
+  drawRedTriangle(X(g.riverLeft.x), Y(g.riverLeft.y), w * 0.042);
+  drawRedTriangle(X(g.riverRight.x), Y(g.riverRight.y), w * 0.042);
+  drawRedTriangle(X(0.5), Y(g.sqBottom + 0.045), w * 0.038);
 
-  drawRedTriangle(X(g.leftRiverJump.x), Y(g.leftRiverJump.y), w * 0.045);
-  drawRedTriangle(X(g.rightRiverJump.x), Y(g.rightRiverJump.y), w * 0.045);
-  drawRedTriangle(X(0.175), Y(0.69), w * 0.036);
-  drawRedTriangle(X(0.175), Y(0.76), w * 0.036);
-  drawRedTriangle(X(0.50), Y(0.895), w * 0.043);
-
-  // 5. Traditional Korean Court Zone Typography (matching Images 1 & 2)
   const drawDirtLabel = (txt, nx, ny, sizePx = 14, alpha = 0.78) => {
     ctx.save();
     ctx.font = `900 ${Math.round(sizePx)}px 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`;
@@ -510,30 +510,17 @@ window.bakeCourtCanvas = function (w, h) {
     ctx.fillText(txt, X(nx), Y(ny));
     ctx.restore();
   };
-
   const fs = Math.max(12, w * 0.034);
-  drawDirtLabel('상통', 0.50, 0.148, fs * 1.0, 0.88);
-  drawDirtLabel('2m', 0.50, 0.182, fs * 0.92, 0.82);
-  drawDirtLabel('세모통', 0.50, 0.252, fs * 0.95, 0.85);
-  drawDirtLabel('공격 권 길', 0.50, 0.322, fs * 0.92, 0.72);
-  drawDirtLabel('오징어 몸통', 0.33, 0.398, fs * 0.94, 0.82);
-  drawDirtLabel('바깥마당', 0.13, 0.31, fs * 0.88, 0.78);
-  drawDirtLabel('강 건너기', g.leftRiverJump.x, g.leftRiverJump.y + 0.044, fs * 0.72, 0.65);
-  drawDirtLabel('강 건너기', g.rightRiverJump.x, g.rightRiverJump.y + 0.044, fs * 0.72, 0.65);
-  drawDirtLabel('수비 권길', 0.50, 0.67, fs * 1.02, 0.82);
-  drawDirtLabel('문', 0.50, 0.835, fs * 1.02, 0.88);
-
-  // Top Circle <--- 2m ---> dimension line
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 245, 225, 0.45)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(X(0.43), Y(0.182));
-  ctx.lineTo(X(0.465), Y(0.182));
-  ctx.moveTo(X(0.535), Y(0.182));
-  ctx.lineTo(X(0.57), Y(0.182));
-  ctx.stroke();
-  ctx.restore();
+  drawDirtLabel('만세통', 0.5, g.circle.y, fs * 0.95, 0.88);
+  drawDirtLabel('세모통', 0.5, apexY + 0.055, fs * 0.88, 0.8);
+  drawDirtLabel('오징어 몸통', 0.5, 0.425, fs * 0.9, 0.78);
+  drawDirtLabel('강', g.riverLeft.x, g.riverLeft.y + 0.036, fs * 0.78, 0.75);
+  drawDirtLabel('강', g.riverRight.x, g.riverRight.y + 0.036, fs * 0.78, 0.75);
+  drawDirtLabel('수비 권길', 0.5, 0.71, fs * 1.0, 0.8);
+  drawDirtLabel('문(입구)', 0.5, g.sqBottom + 0.088, fs * 0.88, 0.85);
+  drawDirtLabel('바깥마당', 0.1, 0.34, fs * 0.76, 0.72);
+  drawDirtLabel('바깥마당', 0.1, 0.72, fs * 0.72, 0.7);
+  drawDirtLabel('바깥마당', 0.9, 0.72, fs * 0.72, 0.7);
 
   return off;
 };
@@ -667,28 +654,58 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec) {
   ctx.strokeRect(-baseHalf, -baseHalf * 0.65 + rPx * 0.32, baseHalf * 2, baseHalf * 1.3);
   ctx.restore();
 
-  // Iron Runner / Rage Golden Aura Ring
-  if (u.isIron || u.rageTimer > 0) {
+  // Active-skill ready shimmer for player units
+  if (isBlue && u.spawnDelay <= 0 && u.dashCooldown <= 0) {
     ctx.save();
-    ctx.strokeStyle = u.rageTimer > 0 ? 'rgba(224, 64, 251, 0.78)' : 'rgba(255, 215, 64, 0.8)';
-    ctx.lineWidth = 2.4;
-    ctx.setLineDash([5, 4]);
+    const pulse = 0.5 + 0.5 * Math.sin(timeSec * 6 + u.animSeed);
+    ctx.strokeStyle = `rgba(105, 240, 174, ${0.35 + pulse * 0.45})`;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, rPx * 0.2, rPx * 1.25, timeSec * 5, timeSec * 5 + Math.PI * 1.7);
+    ctx.arc(0, rPx * 0.25, rPx * (1.06 + pulse * 0.1), 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
-  // Animation offsets: walk bob, attack lunge, knockback tumble
+  // Iron Runner (암행어사) / Rage Golden Aura Ring
+  if (u.isIron || u.rageTimer > 0) {
+    ctx.save();
+    const grd = ctx.createRadialGradient(0, rPx * 0.1, rPx * 0.2, 0, rPx * 0.1, rPx * 1.45);
+    if (u.rageTimer > 0) {
+      grd.addColorStop(0, 'rgba(224, 64, 251, 0.32)');
+      grd.addColorStop(1, 'rgba(224, 64, 251, 0)');
+    } else {
+      grd.addColorStop(0, 'rgba(255, 234, 0, 0.36)');
+      grd.addColorStop(1, 'rgba(255, 215, 64, 0)');
+    }
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(0, rPx * 0.1, rPx * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = u.rageTimer > 0 ? 'rgba(224, 64, 251, 0.85)' : 'rgba(255, 215, 64, 0.92)';
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.arc(0, rPx * 0.2, rPx * 1.28, timeSec * 5.5, timeSec * 5.5 + Math.PI * 1.75);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Animation offsets: 깽깽이 한발 뛰기 바운스 / 두 발 달리기 / 넉백
   const speedMag = Math.hypot(u.vx || 0, u.vy || 0);
-  const walkPhase = timeSec * (u.isIron ? 17 : 12) + u.animSeed;
-  const bobY = speedMag > 0.005 ? Math.abs(Math.sin(walkPhase)) * -4.5 : Math.sin(timeSec * 4 + u.animSeed) * -1.2;
+  const walkPhase = timeSec * (u.isIron ? 17 : u.hopping ? 9.5 : 12) + u.animSeed;
+  const bobY =
+    speedMag > 0.005
+      ? u.hopping
+        ? Math.abs(Math.sin(walkPhase)) * -9.5
+        : Math.abs(Math.sin(walkPhase)) * -4.5
+      : Math.sin(timeSec * 4 + u.animSeed) * -1.2;
+  const hopTilt = u.hopping && speedMag > 0.005 ? Math.sin(walkPhase) * 0.16 : 0;
   const knockTilt = u.knockTimer > 0 ? Math.sin(u.knockTimer * 28) * 0.55 : 0;
   const atkSwing = u.atkAnim > 0 ? Math.sin(u.atkAnim * Math.PI) : 0;
 
   ctx.save();
-  ctx.translate(0, bobY - (u.jumpArc || 0) * h * 0.08);
-  ctx.rotate(knockTilt);
+  ctx.translate(0, bobY - (u.jumpArc || 0) * h * 0.085);
+  ctx.rotate(knockTilt + hopTilt);
 
   const scale = (rPx / 17.5);
   ctx.scale(scale, scale);
@@ -947,12 +964,15 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec) {
     ctx.textBaseline = 'middle';
     ctx.fillText(rpsIcon, -barW / 2 - 6, topY + 3);
 
-    // Character Name + [철인] tag below feet (just like Image 1 & 2!)
+    // Character Name + [암행어사/깽깽이] tag below feet
     ctx.font = '900 10.5px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
-    const tag = u.isIron ? `⚡${u.name}(철인)` : u.name;
-    ctx.strokeStyle = 'rgba(255, 245, 224, 0.55)';
-    ctx.lineWidth = 2.5;
-    ctx.fillStyle = '#180d05';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const tag = u.isIron ? `👑${u.name}(암행어사)` : u.hopping ? `🦶${u.name}(깽깽이)` : u.name;
+    ctx.strokeStyle = 'rgba(255, 245, 224, 0.82)';
+    ctx.lineWidth = 3;
+    ctx.strokeText(tag, 0, rPx * 1.15);
+    ctx.fillStyle = u.isIron ? '#4a2500' : '#180d05';
     ctx.fillText(tag, 0, rPx * 1.15);
   }
 
