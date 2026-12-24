@@ -9,7 +9,7 @@ window.CARD_CATALOG = [
     cost: 3,
     type: 'unit',
     role: '초고속 골 러너',
-    desc: '날쌘 깽깽이로 강(△)을 건너 단숨에 암행어사가 됩니다. [보] 상대로 2.2배 크리티컬!',
+    desc: '빠른 발로 삼각형 밑 목을 건너 대폭 강해집니다. [보] 상대로 2.2배 크리티컬!',
     hp: 390,
     dmg: 88,
     speed: 0.145,
@@ -153,8 +153,8 @@ window.CARD_CATALOG = [
     cost: 2,
     type: 'spell',
     spellKind: 'rage',
-    role: '암행어사 각성 물약',
-    desc: '범위 내 깽깽이 아군을 즉시 [암행어사]로 각성시키고 이동·공격속도 +45%!',
+    role: '광폭화 가속 물약',
+    desc: '범위 내 아군의 이동·공격속도를 +45% 폭발시킵니다! 목 건너기·문 돌파 시 시너지 극대화!',
     radius: 0.155,
     duration: 4.2
   }
@@ -290,27 +290,27 @@ window.getCardSVG = function (cardId) {
 
 // ─────────────────────────────────────────────────────────────
 // 정통 오징어 땅콩 판 기하 (0..1 정규 좌표)
-//  머리(만세통 원) → 세모통/오징어 몸통(삼각형) → 허리(목) → 수비 권길(네모) → 문(입구)
-//  바깥 = 바깥마당. 공격편은 바깥에서 깽깽이, 허리(강)를 건너면 암행어사(두 발).
+//  머리(만세통 원) → 세모통/오징어 몸통(삼각형) → 목(유일하게 좌↔우로 건널 수 있는 좁은 허리) → 수비 권길(네모) → 문(유일한 입구)
+//  공격편은 오징어 분필선을 절대 넘을 수 없으며, 목을 좌↔우로 건너면 암행어사로 대폭 강해진다!
 // ─────────────────────────────────────────────────────────────
 window.COURT_GEO = {
   circle: { x: 0.5, y: 0.215, r: 0.078 }, // r 은 가로폭 기준 (상단 HUD 아래 완전 노출)
   triBaseY: 0.485,
   triLeft: 0.16,
   triRight: 0.84,
-  neckLeft: 0.43,
-  neckRight: 0.57,
+  neckLeft: 0.44,
+  neckRight: 0.56,
   neckTop: 0.485,
   neckBottom: 0.555,
   sqLeft: 0.2,
   sqRight: 0.8,
   sqTop: 0.555,
   sqBottom: 0.87,
-  doorLeft: 0.42,
-  doorRight: 0.58,
-  waistY: 0.52, // 강(허리) 기준선: 공격편이 이 선을 넘어 올라가면 암행어사
-  riverLeft: { x: 0.27, y: 0.52 },
-  riverRight: { x: 0.73, y: 0.52 }
+  doorLeft: 0.41,
+  doorRight: 0.59,
+  waistY: 0.52, // 삼각형 밑 좁은 목 중앙 Y (좌↔우 점프 건너기 구간)
+  riverLeft: { x: 0.37, y: 0.52 },
+  riverRight: { x: 0.63, y: 0.52 }
 };
 
 // 캔버스 세로/가로 비율 (원 판정을 화면 비율에 맞추기 위함). bakeCourtCanvas 에서 갱신.
@@ -468,17 +468,35 @@ window.bakeCourtCanvas = function (w, h) {
   chalkLine(X(g.sqLeft), Y(g.sqBottom), X(g.doorLeft), Y(g.sqBottom));
   chalkLine(X(g.doorRight), Y(g.sqBottom), X(g.sqRight), Y(g.sqBottom));
 
-  // 강(허리) 기준 점선 — 바깥마당 좌·우
+  // 삼각형 밑 목(강) 좌↔우 건너기 전용 점프 표시
   ctx.save();
-  ctx.strokeStyle = 'rgba(120, 200, 255, 0.45)';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([6, 6]);
+  ctx.fillStyle = 'rgba(100, 210, 255, 0.14)';
+  ctx.fillRect(X(g.neckLeft), Y(g.neckTop), X(g.neckRight - g.neckLeft), Y(g.neckBottom - g.neckTop));
+  ctx.strokeStyle = 'rgba(120, 220, 255, 0.78)';
+  ctx.lineWidth = 2.6;
+  ctx.setLineDash([5, 4]);
   ctx.beginPath();
-  ctx.moveTo(X(0.02), Y(g.waistY));
-  ctx.lineTo(X(g.neckLeft - 0.01), Y(g.waistY));
-  ctx.moveTo(X(g.neckRight + 0.01), Y(g.waistY));
-  ctx.lineTo(X(0.98), Y(g.waistY));
+  ctx.moveTo(X(g.riverLeft.x + 0.02), Y(g.waistY));
+  ctx.lineTo(X(g.riverRight.x - 0.02), Y(g.waistY));
   ctx.stroke();
+  // 좌·우 양방향 화살촉 (목을 건널 수 있음 표시)
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(150, 235, 255, 0.92)';
+  const arr = w * 0.018;
+  // 왼쪽 화살촉
+  ctx.beginPath();
+  ctx.moveTo(X(g.riverLeft.x + 0.01), Y(g.waistY));
+  ctx.lineTo(X(g.riverLeft.x + 0.01) + arr, Y(g.waistY) - arr * 0.7);
+  ctx.lineTo(X(g.riverLeft.x + 0.01) + arr, Y(g.waistY) + arr * 0.7);
+  ctx.closePath();
+  ctx.fill();
+  // 오른쪽 화살촉
+  ctx.beginPath();
+  ctx.moveTo(X(g.riverRight.x - 0.01), Y(g.waistY));
+  ctx.lineTo(X(g.riverRight.x - 0.01) - arr, Y(g.waistY) - arr * 0.7);
+  ctx.lineTo(X(g.riverRight.x - 0.01) - arr, Y(g.waistY) + arr * 0.7);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 
   const drawRedTriangle = (cx, cy, size) => {
@@ -495,8 +513,8 @@ window.bakeCourtCanvas = function (w, h) {
     ctx.stroke();
     ctx.restore();
   };
-  drawRedTriangle(X(g.riverLeft.x), Y(g.riverLeft.y), w * 0.042);
-  drawRedTriangle(X(g.riverRight.x), Y(g.riverRight.y), w * 0.042);
+  drawRedTriangle(X(g.riverLeft.x - 0.045), Y(g.riverLeft.y), w * 0.032);
+  drawRedTriangle(X(g.riverRight.x + 0.045), Y(g.riverRight.y), w * 0.032);
   drawRedTriangle(X(0.5), Y(g.sqBottom + 0.045), w * 0.038);
 
   const drawDirtLabel = (txt, nx, ny, sizePx = 14, alpha = 0.78) => {
@@ -514,8 +532,9 @@ window.bakeCourtCanvas = function (w, h) {
   drawDirtLabel('만세통', 0.5, g.circle.y, fs * 0.95, 0.88);
   drawDirtLabel('세모통', 0.5, apexY + 0.055, fs * 0.88, 0.8);
   drawDirtLabel('오징어 몸통', 0.5, 0.425, fs * 0.9, 0.78);
-  drawDirtLabel('강', g.riverLeft.x, g.riverLeft.y + 0.036, fs * 0.78, 0.75);
-  drawDirtLabel('강', g.riverRight.x, g.riverRight.y + 0.036, fs * 0.78, 0.75);
+  drawDirtLabel('목 건너기', 0.5, g.neckBottom + 0.024, fs * 0.72, 0.78);
+  drawDirtLabel('강', g.riverLeft.x - 0.045, g.riverLeft.y + 0.032, fs * 0.72, 0.75);
+  drawDirtLabel('강', g.riverRight.x + 0.045, g.riverRight.y + 0.032, fs * 0.72, 0.75);
   drawDirtLabel('수비 권길', 0.5, 0.71, fs * 1.0, 0.8);
   drawDirtLabel('문(입구)', 0.5, g.sqBottom + 0.088, fs * 0.88, 0.85);
   drawDirtLabel('바깥마당', 0.1, 0.34, fs * 0.76, 0.72);
@@ -707,7 +726,7 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec) {
   ctx.translate(0, bobY - (u.jumpArc || 0) * h * 0.085);
   ctx.rotate(knockTilt + hopTilt);
 
-  const scale = (rPx / 17.5);
+  const scale = (rPx / 17.5) * (u.isIron ? 1.14 : 1.0);
   ctx.scale(scale, scale);
 
   // Character-specific illustrated body

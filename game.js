@@ -283,7 +283,7 @@
     return insidePos;
   }
 
-  // 공격편 이동 경로 (정통 동선)
+  // 공격편 이동 경로 (정통 동선: 오징어 선은 절대 넘지 못함! 진입은 오직 문(입구), 삼각형 밑 목만 좌↔우 점프 건너기!)
   function buildAttackRoute(x, y) {
     const g = G();
     const c = g.circle;
@@ -291,30 +291,41 @@
     const pts = [];
     const centerLane = y > g.sqBottom && x >= g.doorLeft - 0.06 && x <= g.doorRight + 0.06;
     if (centerLane) {
-      // 정면 돌파: 문(입구) → 수비 권길 → 허리 → 오징어 몸통 → 만세통
-      pts.push({ x: 0.5, y: g.sqBottom + 0.032 });
+      // 정면 기습: 문(입구)으로 바로 진입 (목을 안 건너 깽깽이 상태지만 거리가 짧다)
+      pts.push({ x: 0.5, y: g.sqBottom + 0.04 });
       pts.push({ x: 0.5, y: g.sqBottom - 0.06 });
-      pts.push({ x: 0.5, y: 0.66 });
-      pts.push({ x: 0.5, y: g.waistY - 0.015 });
+      pts.push({ x: 0.5, y: 0.67 });
+      pts.push({ x: 0.5, y: g.waistY });
       pts.push({ x: 0.5, y: 0.39 });
-      pts.push({ x: 0.5, y: apexY + 0.02 });
+      pts.push({ x: 0.5, y: apexY + 0.025 });
       pts.push({ x: c.x, y: c.y, goal: true });
       return pts;
     }
     const left = x < 0.5;
     const sx = (v) => (left ? v : 1 - v);
-    const outerX = sx(0.1);
-    // 네모 몸통 아래에 있으면 바깥 기둥 쪽으로 먼저 돌아 나감
+    const opp = (v) => (left ? 1 - v : v);
+    const outerX = sx(0.11);
+    const oppOuterX = opp(0.11);
+    // 1. 바깥마당을 따라 삼각형 밑 좁은 목(허리) 입구까지 이동
     if ((left && x > g.sqLeft - 0.04) || (!left && x < g.sqRight + 0.04)) {
-      pts.push({ x: outerX, y: Math.max(y, g.sqBottom + 0.038) });
+      pts.push({ x: outerX, y: Math.max(y, g.sqBottom + 0.045) });
     }
-    if (y > 0.63) pts.push({ x: outerX, y: 0.63 });
-    pts.push({ x: sx(0.14), y: g.sqTop + 0.01 });
-    const river = left ? g.riverLeft : g.riverRight;
-    // 강(허리선)을 확실히 건너 암행어사 각성
-    pts.push({ x: river.x, y: g.waistY - 0.015, river: true });
-    // 강을 건넌 암행어사는 몸통 옆선을 넘어 들어가 세모통을 노린다
-    pts.push({ x: sx(0.32), y: 0.43 });
+    if (y > 0.62) pts.push({ x: outerX, y: 0.62 });
+    pts.push({ x: sx(0.15), y: g.waistY });
+    // 2. 삼각형 밑 목을 좌↔우로 점프해서 건넘 (선 밟지 않고 건너면 암행어사 대폭 강화!)
+    const startNeckX = left ? g.riverLeft.x : g.riverRight.x;
+    const endNeckX = left ? g.riverRight.x : g.riverLeft.x;
+    pts.push({ x: startNeckX, y: g.waistY, river: true, neckJumpTo: endNeckX });
+    pts.push({ x: endNeckX, y: g.waistY });
+    // 3. 강해진 암행어사로 반대편 바깥마당을 달려 내려가 유일한 입구인 문(입구)으로 진입!
+    pts.push({ x: opp(0.14), y: g.waistY });
+    pts.push({ x: oppOuterX, y: 0.72 });
+    pts.push({ x: oppOuterX, y: g.sqBottom + 0.05 });
+    pts.push({ x: 0.5, y: g.sqBottom + 0.045 });
+    pts.push({ x: 0.5, y: g.sqBottom - 0.06 });
+    pts.push({ x: 0.5, y: 0.67 });
+    pts.push({ x: 0.5, y: g.waistY });
+    pts.push({ x: 0.5, y: 0.39 });
     pts.push({ x: 0.5, y: apexY + 0.025 });
     pts.push({ x: c.x, y: c.y, goal: true });
     return pts;
@@ -388,6 +399,7 @@
           rageTimer: 0,
           hopping: role === 'offense',
           isIron: false,
+          neckJump: null,
           jumpArc: 0,
           jumpTimer: 0,
           spawnDelay: 0.6,
@@ -423,7 +435,7 @@
       addFloatingText(x, y - 0.03, '흙먼지 돌풍!', '#ffe082', 15);
       state.shakeTimer = Math.max(state.shakeTimer, 0.12);
       state.units.forEach((u) => {
-        if (u.team === team || u.dead || u.spawnDelay > 0) return;
+        if (u.team === team || u.dead || u.spawnDelay > 0 || u.neckJump) return;
         const dx = u.x - x;
         const dy = u.y - y;
         const dist = Math.hypot(dx, dy);
@@ -431,7 +443,7 @@
           u.hp -= card.dmg;
           const nx = dist > 0.001 ? dx / dist : Math.random() < 0.5 ? -1 : 1;
           const ny = dist > 0.001 ? dy / dist : 0;
-          const resist = u.isIron ? 0.7 : u.hopping ? 1.35 : 1;
+          const resist = u.isIron ? 0.55 : u.hopping ? 1.35 : 1;
           const impulse = (card.knockPower * resist) / Math.sqrt(u.mass);
           u.kx += nx * impulse;
           u.ky += ny * impulse * 0.85;
@@ -441,22 +453,24 @@
       });
     } else if (card.spellKind === 'rage') {
       state.spellZones.push({ kind: 'rage', team, x, y, r: card.radius, life: card.duration, maxLife: card.duration });
-      addFloatingText(x, y - 0.03, '🥜땅콩물약!', '#ff80fc', 15);
+      addFloatingText(x, y - 0.03, '🥜땅콩물약! 광폭 가속!', '#ff80fc', 15);
       state.units.forEach((u) => {
         if (u.team === team && !u.dead && Math.hypot(u.x - x, u.y - y) <= card.radius + 0.03) {
           u.rageTimer = card.duration;
-          if (u.role === 'offense' && u.hopping) becomeAmhaeng(u, '땅콩물약! 두 발 해금');
         }
       });
     }
   }
 
-  function becomeAmhaeng(u, text = '강 건너기 성공!') {
+  function becomeAmhaeng(u, text = '목 건너기 성공! 파워 UP!') {
     if (!u.hopping) return;
     u.hopping = false;
     u.isIron = true;
-    u.jumpTimer = 0.38;
-    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.15);
+    u.jumpTimer = 0.36;
+    u.maxHp = Math.round(u.maxHp * 1.38);
+    u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.48));
+    u.dmg = Math.round(u.dmg * 1.45);
+    u.knockPower *= 1.3;
     if (u.team === 'blue') {
       state.blueAmhaeng++;
       state.blueElixir = Math.min(10, state.blueElixir + 0.5);
@@ -464,10 +478,10 @@
       state.redElixir = Math.min(10, state.redElixir + 0.5);
     }
     window.sfx.ironJump();
-    spawnShockwave(u.x, u.y, '#ffea00', 0.17, 0.48);
-    spawnDustBurst(u.x, u.y, 14, 'rgba(255, 224, 102, 0.92)', 0.16);
-    addFloatingText(u.x, u.y - 0.05, `👑암행어사! ${text}`, '#ffea00', 13.5);
-    if (u.team === 'blue' && state.mode !== 'local2p') aiTaunt(['앗! 암행어사 출두다!! 😨', '강을 건넜다고?! 막아!!']);
+    spawnShockwave(u.x, u.y, '#ffea00', 0.19, 0.5);
+    spawnDustBurst(u.x, u.y, 16, 'rgba(255, 224, 102, 0.94)', 0.18);
+    addFloatingText(u.x, u.y - 0.055, `👑암행어사! ${text}`, '#ffea00', 13.5);
+    if (u.team === 'blue' && state.mode !== 'local2p') aiTaunt(['앗! 목을 건넜다!! 강해졌어!! 😨', '암행어사 출두다! 문 막아!!']);
   }
 
   function markOut(u, text, byTeam) {
@@ -594,7 +608,7 @@
     return best;
   }
 
-  // 이동 규칙: 선을 함부로 넘을 수 없다
+  // 이동 규칙: 공격수든 수비수든 오징어 분필선은 절대 넘을 수 없다! (진입은 오직 문(입구), 목은 전용 점프로만 건넘)
   function canMove(u, nx, ny) {
     if (nx < 0.02 || nx > 0.98 || ny < 0.04 || ny > 0.985) return false;
     if (u.role === 'defense' && window.isInCircle(nx, ny, 0.72) && !window.isInCircle(u.x, u.y, 0.72)) {
@@ -604,10 +618,10 @@
     const newIn = inside(nx, ny);
     if (oldIn === newIn) return true;
     if (u.role === 'defense') return !oldIn && newIn; // 수비는 오징어 밖으로 못 나감
-    if (oldIn && !newIn) return false; // 공격편도 스스로 걸어나가진 않음
-    if (u.isIron) return true; // 암행어사는 몸통 옆선을 넘어 들어갈 수 있음
+    if (oldIn && !newIn) return false; // 공격편도 스스로 걸어나가지 않음
     const g = G();
-    return nx >= g.doorLeft && nx <= g.doorRight && ny >= g.sqBottom - 0.05; // 깽깽이는 문으로만
+    // 공격편은 암행어사여도 선을 절대 넘을 수 없으며, 오직 아래쪽 문(입구)으로만 입장 가능!
+    return nx >= g.doorLeft + 0.008 && nx <= g.doorRight - 0.008 && ny >= g.sqBottom - 0.06;
   }
 
   // ───────────── AI ─────────────
@@ -692,12 +706,13 @@
 
   function aiAttack(hand) {
     const defenders = state.units.filter((u) => alive(u) && u.team === 'blue');
-    const attackers = state.units.filter((u) => alive(u) && u.team === 'red' && u.spawnDelay <= 0);
-    const hoppers = attackers.filter((a) => a.hopping);
+    const attackers = state.units.filter((u) => alive(u) && u.team === 'red' && u.spawnDelay <= 0 && !u.neckJump);
+    const strong = attackers.filter((a) => a.isIron);
     const rage = hand.find((i) => i.card.id === 'peanutrage');
-    if (rage && hoppers.length >= (state.aiDiff === 'champion' ? 1 : 2)) {
-      const cx = hoppers.reduce((s, a) => s + a.x, 0) / hoppers.length;
-      const cy = hoppers.reduce((s, a) => s + a.y, 0) / hoppers.length;
+    const rageGroup = strong.length >= 1 ? strong : attackers;
+    if (rage && (strong.length >= 1 || attackers.length >= 2)) {
+      const cx = rageGroup.reduce((s, a) => s + a.x, 0) / rageGroup.length;
+      const cy = rageGroup.reduce((s, a) => s + a.y, 0) / rageGroup.length;
       playCard('red', rage.idx, cx, cy);
       return;
     }
@@ -979,7 +994,6 @@
         state.units.forEach((u) => {
           if (u.team === sz.team && !u.dead && Math.hypot(u.x - sz.x, u.y - sz.y) <= sz.r) {
             u.rageTimer = Math.max(u.rageTimer, 0.5);
-            if (u.role === 'offense' && u.hopping && u.spawnDelay <= 0) becomeAmhaeng(u, '땅콩물약!');
           }
         });
       }
@@ -998,15 +1012,49 @@
       if (u.rageTimer > 0) u.rageTimer = Math.max(0, u.rageTimer - dt);
       if (u.ignoreTimer > 0) u.ignoreTimer = Math.max(0, u.ignoreTimer - dt);
       if (u.atkAnim > 0) u.atkAnim = Math.max(0, u.atkAnim - dt * 3.8);
-      if (u.jumpTimer > 0) {
-        u.jumpTimer = Math.max(0, u.jumpTimer - dt);
-        u.jumpArc = Math.sin((u.jumpTimer / 0.38) * Math.PI);
-      } else {
-        u.jumpArc = 0;
-      }
       if (u.spawnDelay > 0) {
         u.spawnDelay = Math.max(0, u.spawnDelay - dt);
         continue;
+      }
+
+      // 삼각형 밑 좁은 목(강)을 좌↔우로 뛰어넘는 공중 점프 처리!
+      if (u.neckJump) {
+        const nj = u.neckJump;
+        nj.t += dt / nj.dur;
+        const p = Math.min(1, nj.t);
+        u.x = nj.fromX + (nj.toX - nj.fromX) * p;
+        u.y = g.waistY;
+        u.vx = (nj.toX - nj.fromX) / nj.dur;
+        u.vy = 0;
+        u.jumpArc = Math.sin(p * Math.PI) * 1.25;
+        if (Math.random() < dt * 18) {
+          state.particles.push({
+            x: u.x,
+            y: u.y,
+            vx: 0,
+            vy: 0.02,
+            r: 2.5,
+            life: 0.25,
+            maxLife: 0.25,
+            color: 'rgba(130, 225, 255, 0.85)'
+          });
+        }
+        if (p >= 1) {
+          u.x = nj.toX;
+          u.y = g.waistY;
+          u.jumpArc = 0;
+          u.neckJump = null;
+          if (u.wpIdx < u.waypoints.length - 1) u.wpIdx++;
+          becomeAmhaeng(u, '목 건너기 성공! 파워 UP!');
+        }
+        continue;
+      }
+
+      if (u.jumpTimer > 0) {
+        u.jumpTimer = Math.max(0, u.jumpTimer - dt);
+        u.jumpArc = Math.sin((u.jumpTimer / 0.36) * Math.PI);
+      } else {
+        u.jumpArc = 0;
       }
 
       // 넉백 + 선 넘김 아웃 판정
@@ -1047,7 +1095,7 @@
         const aggro = offense ? Math.max(0.11, u.range + 0.04) : Math.max(0.17, u.range + 0.05);
         let bestScore = 999;
         for (const foe of state.units) {
-          if (foe.team === u.team || foe.dead || foe.spawnDelay > 0) continue;
+          if (foe.team === u.team || foe.dead || foe.spawnDelay > 0 || foe.neckJump) continue;
           if (foe.uid === u.ignoreUid && u.ignoreTimer > 0) continue;
           const d = Math.hypot(foe.x - u.x, foe.y - u.y);
           if (d > aggro) continue;
@@ -1083,7 +1131,18 @@
         if (wp) {
           destX = wp.x;
           destY = wp.y;
-          if (Math.hypot(destX - u.x, destY - u.y) < 0.03 && u.wpIdx < u.waypoints.length - 1) u.wpIdx++;
+          if (Math.hypot(destX - u.x, destY - u.y) < 0.034) {
+            // 삼각형 밑 좁은 목 도약 지점 도달 → 목 위로 폴짝 건너기!
+            if (wp.neckJumpTo !== undefined && u.hopping && !u.isIron) {
+              u.neckJump = { fromX: u.x, toX: wp.neckJumpTo, t: 0, dur: 0.46 };
+              if (u.wpIdx < u.waypoints.length - 1) u.wpIdx++;
+              window.sfx.skillDash();
+              spawnDustBurst(u.x, u.y, 10, 'rgba(130, 225, 255, 0.9)', 0.14);
+              addFloatingText(u.x, u.y - 0.04, '목 건너기!', '#80d8ff', 13);
+              continue;
+            }
+            if (u.wpIdx < u.waypoints.length - 1) u.wpIdx++;
+          }
         }
       } else {
         destX = u.homeX;
@@ -1095,8 +1154,8 @@
       const mdist = Math.hypot(mdx, mdy);
       if (mdist > 0.006) {
         let spd = u.speed;
-        if (offense) spd *= u.isIron ? 1.28 : u.hopping ? 0.66 : 1;
-        if (u.rageTimer > 0) spd *= 1.35;
+        if (offense) spd *= u.isIron ? 1.55 : u.hopping ? 0.72 : 1;
+        if (u.rageTimer > 0) spd *= 1.38;
         if (u.slowTimer > 0) spd *= 0.54;
         const step = Math.min(mdist, spd * dt);
         const nx = u.x + (mdx / mdist) * step;
@@ -1117,22 +1176,22 @@
         u.vy = moved ? (mdy / mdist) * spd : 0;
         if (moved) {
           if (u.hopping) anyHoppingMoved = true;
-          if (u.isIron && Math.random() < dt * 8) {
+          if (u.isIron && Math.random() < dt * 9) {
             state.particles.push({
               x: u.x + (Math.random() - 0.5) * 0.016,
               y: u.y + 0.015,
               vx: 0,
               vy: 0.015,
-              r: 2.2,
-              life: 0.28,
-              maxLife: 0.28,
-              color: 'rgba(255, 234, 0, 0.72)'
+              r: 2.4,
+              life: 0.3,
+              maxLife: 0.3,
+              color: 'rgba(255, 234, 0, 0.78)'
             });
           }
           u.blockedTimer = 0;
         } else {
           u.blockedTimer += dt;
-          if (target && u.blockedTimer > 0.7) {
+          if (target && u.blockedTimer > 0.6) {
             u.ignoreUid = target.uid;
             u.ignoreTimer = 2.5;
             u.blockedTimer = 0;
@@ -1142,16 +1201,13 @@
         u.vx = 0;
         u.vy = 0;
       }
-
-      // 강(허리) 건너기 → 암행어사
-      if (offense && u.hopping && u.y < g.waistY) becomeAmhaeng(u);
     }
 
     if (anyHoppingMoved) window.sfx.hopStep();
     if (enemyNearGoal) window.sfx.dangerPulse();
 
-    // 6. 충돌 분리 (선 규칙 유지)
-    const live = state.units.filter((u) => !u.dead && u.spawnDelay <= 0);
+    // 6. 충돌 분리 (선 규칙 유지, 공중 목 점프 중인 유닛 제외)
+    const live = state.units.filter((u) => !u.dead && u.spawnDelay <= 0 && !u.neckJump);
     const prev = live.map((u) => ({ x: u.x, y: u.y, in: inside(u.x, u.y) }));
     for (let i = 0; i < live.length; i++) {
       for (let j = i + 1; j < live.length; j++) {
@@ -1467,14 +1523,18 @@
       ctx.lineTo(last.x - Math.cos(ang + 0.45) * ah, last.y - Math.sin(ang + 0.45) * ah);
       ctx.stroke();
     }
-    // 강 건너기 지점 강조
+    // 삼각형 밑 목 건너기 지점 강조
     waypoints.forEach((wp) => {
       if (!wp.river) return;
       ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(120, 200, 255, 0.9)';
-      ctx.font = `900 ${Math.round(10 * dpr)}px sans-serif`;
+      ctx.fillStyle = '#ffea00';
+      ctx.strokeStyle = '#1b0e05';
+      ctx.lineWidth = 2.6 * dpr;
+      ctx.font = `900 ${Math.round(10.5 * dpr)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText('👑', wp.x * w, wp.y * h - 14 * dpr);
+      const mx = wp.neckJumpTo !== undefined ? ((wp.x + wp.neckJumpTo) / 2) * w : wp.x * w;
+      ctx.strokeText('👑목 점프!', mx, wp.y * h - 12 * dpr);
+      ctx.fillText('👑목 점프!', mx, wp.y * h - 12 * dpr);
     });
     ctx.restore();
   }
@@ -1700,7 +1760,7 @@
     const sub =
       state.mode === 'local2p'
         ? '전반전: 1P 공격편 · 2P 수비편!'
-        : '공격편! 바깥마당에서 깽깽이로 출발 → 강을 건너 암행어사 → 만세통을 밟아라!';
+        : '선은 절대 못 넘어요! 삼각형 밑 목을 건너 강해진 뒤 문(입구)으로 만세통 돌파!';
     showBanner('전반전 시작!', sub, '#ffca28', 2600);
   }
 
