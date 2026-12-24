@@ -34,16 +34,23 @@
   const muteBtn = document.getElementById('mute-btn');
   const musicBtn = document.getElementById('music-btn');
   const menuBtn = document.getElementById('menu-btn');
-  const p2BarEl = document.getElementById('p2-bar');
-  const p2CardsEl = document.getElementById('p2-cards');
-  const p2ElixirEl = document.getElementById('p2-elixir');
+  const diffRowEl = document.getElementById('diff-row');
+  const onlinePanelEl = document.getElementById('online-panel');
+  const createRoomBtn = document.getElementById('create-room-btn');
+  const onlineCodeBox = document.getElementById('online-code-box');
+  const onlineCodeNum = document.getElementById('online-code-num');
+  const copyInviteBtn = document.getElementById('copy-invite-btn');
+  const joinCodeInput = document.getElementById('join-code-input');
+  const joinRoomBtn = document.getElementById('join-room-btn');
+  const onlineStatusEl = document.getElementById('online-status');
+  const startBattleBtn = document.getElementById('start-battle-btn');
 
   const HALF_SEC = 90;
   const ALL_DECK_IDS = ['nalssen', 'cheonha', 'ttolttoli', 'dolsoe', 'twins', 'marble', 'dustlog', 'peanutrage'];
 
   const state = {
     running: false,
-    mode: 'classic', // 'classic' (vs AI) | 'local2p'
+    mode: 'classic', // 'classic' (vs AI) | 'online' (P2P 1:1)
     aiDiff: 'pro',
     trophies: Number(localStorage.getItem('ojt_trophies') || 1250),
     timeSec: 0,
@@ -65,7 +72,6 @@
     redElixir: 5,
     redHand: [],
     redQueue: [],
-    p2SelectedSlot: 0,
     aiTimer: 1.2,
     aiEmoteCooldown: 8,
     units: [],
@@ -92,6 +98,7 @@
   let logicalW = 400;
   let logicalH = 600;
   let dpr = 1;
+  let netSyncAccum = 0;
 
   const G = () => window.COURT_GEO;
   const inside = (x, y) => window.isInsideChalkCourt(x, y);
@@ -101,6 +108,13 @@
   const roleOf = (team) => (team === offenseTeam() ? 'offense' : 'defense');
   const counterOf = (rps) => (rps === 'scissors' ? 'rock' : rps === 'rock' ? 'paper' : 'scissors');
   const alive = (u) => !u.dead;
+  const isOnline = () => state.mode === 'online' && window.onlineNet && window.onlineNet.isActive();
+  const isGuestOnline = () => isOnline() && window.onlineNet.isGuest();
+  const isHostOnline = () => isOnline() && window.onlineNet.isHost();
+  const myTeam = () => (isGuestOnline() ? 'red' : 'blue');
+  const sendNetEv = (ev) => {
+    if (isHostOnline()) window.onlineNet.send(ev);
+  };
 
   function resizeCanvas() {
     const rect = arenaWrapEl.getBoundingClientRect();
@@ -165,7 +179,7 @@
   }
 
   function aiTaunt(lines, delay = 500) {
-    if (state.mode === 'local2p' || state.aiEmoteCooldown > 0) return;
+    if (state.mode === 'online' || state.aiEmoteCooldown > 0) return;
     state.aiEmoteCooldown = 7;
     setTimeout(() => spawnEmoteToast(lines[Math.floor(Math.random() * lines.length)], false), delay);
   }
@@ -270,13 +284,13 @@
 
   function resolveDeploy(team, card, rawX, rawY) {
     if (card.type === 'spell') {
-      return { x: clamp(rawX, 0.05, 0.95), y: clamp(rawY, 0.12, 0.96) };
+      return { x: clamp(rawX, 0.05, 0.95), y: clamp(rawY, 0.08, 0.97) };
     }
     if (roleOf(team) === 'offense') {
-      const p = projectOutside(clamp(rawX, 0.05, 0.95), clamp(rawY, 0.58, 0.965));
-      return { x: clamp(p.x, 0.04, 0.96), y: clamp(p.y, 0.58, 0.97) };
+      const p = projectOutside(clamp(rawX, 0.04, 0.96), clamp(rawY, 0.55, 0.975));
+      return { x: clamp(p.x, 0.035, 0.965), y: clamp(p.y, 0.55, 0.975) };
     }
-    const insidePos = projectInside(clamp(rawX, 0.05, 0.95), clamp(rawY, 0.25, 0.94));
+    const insidePos = projectInside(clamp(rawX, 0.05, 0.95), clamp(rawY, 0.18, 0.94));
     if (window.isInCircle(insidePos.x, insidePos.y, 0.9)) {
       return { x: 0.5, y: window.getApexY() + 0.055 };
     }
@@ -292,11 +306,11 @@
     const centerLane = y > g.sqBottom && x >= g.doorLeft - 0.06 && x <= g.doorRight + 0.06;
     if (centerLane) {
       // 정면 기습: 문(입구)으로 바로 진입 (목을 안 건너 깽깽이 상태지만 거리가 짧다)
-      pts.push({ x: 0.5, y: g.sqBottom + 0.04 });
+      pts.push({ x: 0.5, y: g.sqBottom + 0.036 });
       pts.push({ x: 0.5, y: g.sqBottom - 0.06 });
-      pts.push({ x: 0.5, y: 0.67 });
+      pts.push({ x: 0.5, y: 0.72 });
       pts.push({ x: 0.5, y: g.waistY });
-      pts.push({ x: 0.5, y: 0.39 });
+      pts.push({ x: 0.5, y: 0.37 });
       pts.push({ x: 0.5, y: apexY + 0.025 });
       pts.push({ x: c.x, y: c.y, goal: true });
       return pts;
@@ -304,28 +318,28 @@
     const left = x < 0.5;
     const sx = (v) => (left ? v : 1 - v);
     const opp = (v) => (left ? 1 - v : v);
-    const outerX = sx(0.11);
-    const oppOuterX = opp(0.11);
+    const outerX = sx(0.08);
+    const oppOuterX = opp(0.08);
     // 1. 바깥마당을 따라 삼각형 밑 좁은 목(허리) 입구까지 이동
-    if ((left && x > g.sqLeft - 0.04) || (!left && x < g.sqRight + 0.04)) {
-      pts.push({ x: outerX, y: Math.max(y, g.sqBottom + 0.045) });
+    if ((left && x > g.sqLeft - 0.03) || (!left && x < g.sqRight + 0.03)) {
+      pts.push({ x: outerX, y: Math.max(y, g.sqBottom + 0.036) });
     }
     if (y > 0.62) pts.push({ x: outerX, y: 0.62 });
-    pts.push({ x: sx(0.15), y: g.waistY });
+    pts.push({ x: sx(0.115), y: g.waistY });
     // 2. 삼각형 밑 목을 좌↔우로 점프해서 건넘 (선 밟지 않고 건너면 암행어사 대폭 강화!)
     const startNeckX = left ? g.riverLeft.x : g.riverRight.x;
     const endNeckX = left ? g.riverRight.x : g.riverLeft.x;
     pts.push({ x: startNeckX, y: g.waistY, river: true, neckJumpTo: endNeckX });
     pts.push({ x: endNeckX, y: g.waistY });
     // 3. 강해진 암행어사로 반대편 바깥마당을 달려 내려가 유일한 입구인 문(입구)으로 진입!
-    pts.push({ x: opp(0.14), y: g.waistY });
+    pts.push({ x: opp(0.115), y: g.waistY });
     pts.push({ x: oppOuterX, y: 0.72 });
-    pts.push({ x: oppOuterX, y: g.sqBottom + 0.05 });
-    pts.push({ x: 0.5, y: g.sqBottom + 0.045 });
+    pts.push({ x: oppOuterX, y: g.sqBottom + 0.04 });
+    pts.push({ x: 0.5, y: g.sqBottom + 0.038 });
     pts.push({ x: 0.5, y: g.sqBottom - 0.06 });
-    pts.push({ x: 0.5, y: 0.67 });
+    pts.push({ x: 0.5, y: 0.72 });
     pts.push({ x: 0.5, y: g.waistY });
-    pts.push({ x: 0.5, y: 0.39 });
+    pts.push({ x: 0.5, y: 0.37 });
     pts.push({ x: 0.5, y: apexY + 0.025 });
     pts.push({ x: c.x, y: c.y, goal: true });
     return pts;
@@ -356,8 +370,8 @@
       const role = roleOf(team);
       const count = card.count || 1;
       for (let i = 0; i < count; i++) {
-        const off = count > 1 ? (i === 0 ? -0.045 : 0.045) : 0;
-        let sx = clamp(pos.x + off, 0.04, 0.96);
+        const off = count > 1 ? (i === 0 ? -0.042 : 0.042) : 0;
+        let sx = clamp(pos.x + off, 0.035, 0.965);
         let sy = pos.y + (count > 1 ? (i === 0 ? 0.01 : -0.01) : 0);
         const fixed = role === 'offense' ? projectOutside(sx, sy) : projectInside(sx, sy);
         sx = fixed.x;
@@ -415,20 +429,20 @@
         });
       }
       spawnDustBurst(pos.x, pos.y, 10);
-      if (isBlue || state.mode === 'local2p') window.sfx.deploy();
+      if (isBlue || state.mode === 'online') window.sfx.deploy();
+      sendNetEv({ t: 'ev', kind: 'deploy', x: pos.x, y: pos.y });
     }
 
-    if (isBlue) {
+    if (isBlue && myTeam() === 'blue') {
       state.selectedSlot = null;
       renderHandUI();
-    } else if (state.mode === 'local2p') {
-      renderP2Bar();
     }
     return true;
   }
 
   function castSpell(team, card, x, y) {
     window.sfx.spell(card.spellKind);
+    sendNetEv({ t: 'ev', kind: 'spell', spellKind: card.spellKind, x, y });
     if (card.spellKind === 'knock_wave') {
       state.spellZones.push({ kind: 'knock_wave', team, x, y, r: card.radius, life: 0.55, maxLife: 0.55 });
       spawnDustBurst(x, y, 24, 'rgba(225, 194, 145, 0.9)', 0.22);
@@ -481,7 +495,8 @@
     spawnShockwave(u.x, u.y, '#ffea00', 0.19, 0.5);
     spawnDustBurst(u.x, u.y, 16, 'rgba(255, 224, 102, 0.94)', 0.18);
     addFloatingText(u.x, u.y - 0.055, `👑암행어사! ${text}`, '#ffea00', 13.5);
-    if (u.team === 'blue' && state.mode !== 'local2p') aiTaunt(['앗! 목을 건넜다!! 강해졌어!! 😨', '암행어사 출두다! 문 막아!!']);
+    sendNetEv({ t: 'ev', kind: 'amhaeng', x: u.x, y: u.y, text });
+    if (u.team === 'blue' && state.mode !== 'online') aiTaunt(['앗! 목을 건넜다!! 강해졌어!! 😨', '암행어사 출두다! 문 막아!!']);
   }
 
   function markOut(u, text, byTeam) {
@@ -505,6 +520,7 @@
     addFloatingText(u.x, u.y - 0.035, `${text} 아웃!${mine ? ' +1💧' : ''}`, mine ? '#69f0ae' : '#ff6e63', 14);
     state.shakeTimer = Math.max(state.shakeTimer, 0.12);
     state.hitstopTimer = Math.max(state.hitstopTimer, 0.05);
+    sendNetEv({ t: 'ev', kind: 'out', x: u.x, y: u.y, text, scorer });
     if (mine && state.blueCombo >= 2) {
       window.sfx.combo(state.blueCombo);
       const bonus = state.blueCombo >= 3;
@@ -518,16 +534,16 @@
       addFloatingText(u.x, u.y - 0.09, label, '#ffd54f', 15);
     }
     if (Math.random() < 0.5) window.sfx.voice('아웃!');
-    if (u.team === 'blue') vibrate(40);
+    if (u.team === myTeam()) vibrate(40);
   }
 
-  // 유닛 터치 액티브 스킬
-  function tryTriggerUnitActiveSkill(nx, ny, targetUnit = null) {
+  // 유닛 터치 액티브 스킬 (팀 지정 가능 — 온라인 게스트도 지원)
+  function tryTriggerUnitActiveSkill(nx, ny, targetUnit = null, team = 'blue') {
     let best = targetUnit;
     if (!best) {
       let bestD = 0.075;
       for (const u of state.units) {
-        if (u.team !== 'blue' || u.dead || u.spawnDelay > 0 || u.dashCooldown > 0) continue;
+        if (u.team !== team || u.dead || u.spawnDelay > 0 || u.dashCooldown > 0 || u.neckJump) continue;
         const d = Math.hypot(u.x - nx, u.y - ny);
         if (d < bestD) {
           bestD = d;
@@ -535,7 +551,7 @@
         }
       }
     }
-    if (!best || best.dashCooldown > 0 || best.dead || best.spawnDelay > 0) return false;
+    if (!best || best.dashCooldown > 0 || best.dead || best.spawnDelay > 0 || best.neckJump) return false;
     best.dashCooldown = 4.5;
     if (best.rps === 'scissors') {
       let tx;
@@ -564,14 +580,16 @@
       spawnDustBurst(best.x, best.y, 9, 'rgba(255, 235, 130, 0.85)', 0.14);
       addFloatingText(best.x, best.y - 0.04, '제비 스텝!', '#69f0ae', 13);
       window.sfx.skillDash();
+      sendNetEv({ t: 'ev', kind: 'skill', skill: 'dash', x: best.x, y: best.y });
     } else if (best.rps === 'rock') {
       spawnShockwave(best.x, best.y, '#ffab40', 0.14, 0.36);
       spawnDustBurst(best.x, best.y, 14, 'rgba(240, 200, 145, 0.9)', 0.18);
       addFloatingText(best.x, best.y - 0.04, '어깨빵!', '#ffab40', 14);
       window.sfx.skillSlam();
       state.shakeTimer = Math.max(state.shakeTimer, 0.12);
+      sendNetEv({ t: 'ev', kind: 'skill', skill: 'slam', x: best.x, y: best.y });
       state.units.forEach((foe) => {
-        if (foe.team === best.team || foe.dead) return;
+        if (foe.team === best.team || foe.dead || foe.neckJump) return;
         const d = Math.hypot(foe.x - best.x, foe.y - best.y);
         if (d < 0.115) {
           const pull = inside(best.x, best.y) !== inside(foe.x, foe.y);
@@ -590,6 +608,7 @@
       spawnShockwave(best.x, best.y, '#80d8ff', 0.11, 0.3);
       addFloatingText(best.x, best.y - 0.04, '연속 사격!', '#80d8ff', 13);
       window.sfx.skillRapid();
+      sendNetEv({ t: 'ev', kind: 'skill', skill: 'rapid', x: best.x, y: best.y });
     }
     return true;
   }
@@ -626,7 +645,7 @@
 
   // ───────────── AI ─────────────
   function updateOpponentAI(dt) {
-    if (state.mode === 'local2p') return;
+    if (state.mode === 'online') return;
     state.aiTimer -= dt;
     state.aiEmoteCooldown -= dt;
     if (state.aiTimer > 0) return;
@@ -830,20 +849,19 @@
     state.pendingReset = true;
     state.flash = 1;
     state.flashColor = team === 'blue' ? '255,215,64' : '255,82,82';
-    const playerScored = team === 'blue';
-    if (playerScored || state.mode === 'local2p') window.sfx.goal();
+    const playerScored = team === myTeam();
+    if (playerScored) window.sfx.goal();
     else window.sfx.concede();
     window.sfx.voice('만세!', { force: true, rate: 1.05, pitch: 1.3 });
     vibrate(playerScored ? [60, 40, 120] : 150);
-    if (state.mode === 'local2p') {
-      showBanner('만세!!', `${team === 'blue' ? '1P' : '2P'} ${u ? u.name : ''} 만세통 밟기 성공! +1점`, '#ffca28', 2300);
-    } else if (playerScored) {
+    if (playerScored) {
       showBanner('만세!!', `${u ? u.name : ''}이(가) 만세통을 밟았다! +1점 👑`, '#ffca28', 2300);
       aiTaunt(['으악! 만세통 뚫렸다!! 😱', '말도 안 돼~!! 다시 해!'], 700);
     } else {
       showBanner('만세 허용!', '상대가 만세통을 밟았습니다!', '#ff6e63', 2300);
       aiTaunt(['만세~! 내가 이겼지롱! 😆', '수비가 구멍이네~ 😜'], 700);
     }
+    sendNetEv({ t: 'ev', kind: 'goal', team, unitName: u ? u.name : '', blueScore: state.blueScore, redScore: state.redScore });
     updateScoreHUD();
   }
 
@@ -868,13 +886,13 @@
     window.sfx.setMode('battle');
     window.sfx.voice('공수 교대!', { force: true });
     const sub =
-      state.mode === 'local2p'
-        ? `전반 ${state.blueScore}:${state.redScore} → 후반전 1P 수비 · 2P 공격!`
+      state.mode === 'online'
+        ? `전반 ${state.blueScore}:${state.redScore} → 후반전 공수교대!`
         : `전반 ${state.blueScore}:${state.redScore} → 이제 [수비편]! 오징어 안에서 만세통을 지켜라!`;
     showBanner('공수 교대!', sub, '#80d8ff', 2800);
+    sendNetEv({ t: 'ev', kind: 'halftime', blueScore: state.blueScore, redScore: state.redScore });
     updateTopRolePlaque();
     renderHandUI();
-    renderP2Bar();
   }
 
   // ───────────── 시뮬레이션 ─────────────
@@ -917,6 +935,13 @@
     if (!state.running) return;
     state.timeSec += dt;
 
+    // 온라인 게스트는 호스트 스냅샷으로 상태를 받고 로컬 연출/HUD만 갱신
+    if (isGuestOnline()) {
+      updateFx(dt);
+      syncLiveHUD();
+      return;
+    }
+
     if (state.hitstopTimer > 0) {
       state.hitstopTimer -= dt;
       updateFx(dt * 0.4);
@@ -936,6 +961,13 @@
       }
       updateFx(dt);
       syncLiveHUD();
+      if (isHostOnline()) {
+        netSyncAccum += dt;
+        if (netSyncAccum >= 0.05) {
+          netSyncAccum = 0;
+          sendOnlineSnapshot();
+        }
+      }
       return;
     }
 
@@ -952,10 +984,12 @@
       window.sfx.fever();
       window.sfx.setMode('fever');
       showBanner('⚡2x 엘릭서!', '피버 타임! 남은 30초 총공세!', '#f48fb1', 1800);
+      sendNetEv({ t: 'ev', kind: 'fever' });
     }
     if (!state.clutchAnnounced && state.matchLeft <= 10) {
       state.clutchAnnounced = true;
       window.sfx.setMode('clutch');
+      sendNetEv({ t: 'ev', kind: 'clutch' });
     }
     const secLeft = Math.ceil(state.matchLeft);
     if (secLeft <= 5 && secLeft >= 1 && state.lastTickSec !== secLeft) {
@@ -1270,6 +1304,13 @@
     state.units = state.units.filter((u) => !u.dead);
     updateFx(dt);
     syncLiveHUD();
+    if (isHostOnline()) {
+      netSyncAccum += dt;
+      if (netSyncAccum >= 0.05) {
+        netSyncAccum = 0;
+        sendOnlineSnapshot();
+      }
+    }
   }
 
   // ───────────── 렌더링 ─────────────
@@ -1299,14 +1340,16 @@
       ctx.restore();
     }
 
-    // 배치 가능 구역 미리보기
+    // 배치 가능 구역 미리보기 (호스트/게스트 본인 팀 기준)
+    const me = myTeam();
+    const myHand = me === 'blue' ? state.blueHand : state.redHand;
     const activeSlot = state.pointer.dragging ? state.pointer.slotIdx : state.selectedSlot;
     if (state.running && activeSlot !== null) {
-      const card = window.CARD_BY_ID[state.blueHand[activeSlot]];
+      const card = window.CARD_BY_ID[myHand[activeSlot]];
       if (card) {
-        drawDeployZone(w, h, card, roleOf('blue'));
+        drawDeployZone(w, h, card, roleOf(me));
         if (state.pointer.onCourt) {
-          const p = resolveDeploy('blue', card, state.pointer.nx, state.pointer.ny);
+          const p = resolveDeploy(me, card, state.pointer.nx, state.pointer.ny);
           if (card.type === 'spell') {
             ctx.save();
             ctx.fillStyle = 'rgba(224, 64, 251, 0.22)';
@@ -1317,8 +1360,8 @@
             ctx.fill();
             ctx.stroke();
             ctx.restore();
-          } else if (roleOf('blue') === 'offense') {
-            drawChalkRouteArrow(w, h, p.x, p.y, buildAttackRoute(p.x, p.y), 0.92, true);
+          } else if (roleOf(me) === 'offense') {
+            drawChalkRouteArrow(w, h, p.x, p.y, buildAttackRoute(p.x, p.y), 0.92, me === 'blue');
           } else {
             ctx.save();
             ctx.strokeStyle = 'rgba(255, 234, 0, 0.75)';
@@ -1331,7 +1374,7 @@
           }
           if (card.type !== 'spell') {
             for (const foe of state.units) {
-              if (foe.team === 'blue') continue;
+              if (foe.team === me) continue;
               if (Math.hypot(foe.x - p.x, foe.y - p.y) < 0.26) {
                 const adv = window.getRpsAdvantage(card.rps, foe.rps);
                 ctx.save();
@@ -1473,15 +1516,15 @@
     ctx.strokeStyle = 'rgba(255, 215, 64, 0.6)';
     ctx.lineWidth = 2 * dpr;
     if (card.type === 'spell') {
-      ctx.fillRect(0.05 * w, 0.12 * h, 0.9 * w, 0.84 * h);
+      ctx.fillRect(0.05 * w, 0.08 * h, 0.9 * w, 0.89 * h);
     } else if (role === 'offense') {
       ctx.beginPath();
       ctx.rect(0, 0, w, h);
       window.traceCourtPath(ctx, w, h);
       ctx.clip('evenodd');
-      ctx.fillRect(0.04 * w, 0.58 * h, 0.92 * w, 0.39 * h);
+      ctx.fillRect(0.03 * w, 0.55 * h, 0.94 * w, 0.43 * h);
       ctx.setLineDash([7 * dpr, 5 * dpr]);
-      ctx.strokeRect(0.04 * w, 0.58 * h, 0.92 * w, 0.39 * h);
+      ctx.strokeRect(0.03 * w, 0.55 * h, 0.94 * w, 0.43 * h);
     } else {
       ctx.beginPath();
       window.traceCourtPath(ctx, w, h);
@@ -1539,17 +1582,219 @@
     ctx.restore();
   }
 
+  // ───────────── 온라인 1:1 동기화 (Host ↔ Guest) ─────────────
+  let lastGuestHandKey = '';
+  function sendOnlineSnapshot() {
+    if (!isHostOnline()) return;
+    window.onlineNet.send({
+      t: 'snap',
+      running: state.running,
+      half: state.half,
+      matchLeft: state.matchLeft,
+      elixirRate: state.elixirRate,
+      blueScore: state.blueScore,
+      redScore: state.redScore,
+      blueLineOuts: state.blueLineOuts,
+      redLineOuts: state.redLineOuts,
+      blueAmhaeng: state.blueAmhaeng,
+      blueElixir: state.blueElixir,
+      redElixir: state.redElixir,
+      redHand: state.redHand,
+      redQueue: state.redQueue,
+      goalFreezeTimer: state.goalFreezeTimer,
+      units: state.units.map((u) => ({
+        uid: u.uid,
+        team: u.team,
+        role: u.role,
+        cardId: u.cardId,
+        name: u.name,
+        rps: u.rps,
+        hp: u.hp,
+        maxHp: u.maxHp,
+        x: u.x,
+        y: u.y,
+        vx: u.vx,
+        vy: u.vy,
+        radius: u.radius,
+        hopping: u.hopping,
+        isIron: u.isIron,
+        jumpArc: u.jumpArc,
+        spawnDelay: u.spawnDelay,
+        atkAnim: u.atkAnim,
+        knockTimer: u.knockTimer,
+        slowTimer: u.slowTimer,
+        rageTimer: u.rageTimer,
+        dashCooldown: u.dashCooldown,
+        twinIdx: u.twinIdx,
+        animSeed: u.animSeed,
+        routeAlpha: 0,
+        waypoints: [],
+        wpIdx: 0,
+        dead: u.dead
+      })),
+      projectiles: state.projectiles.map((p) => ({ x: p.x, y: p.y, kind: p.kind })),
+      spellZones: state.spellZones.map((sz) => ({ kind: sz.kind, x: sz.x, y: sz.y, r: sz.r, life: sz.life, maxLife: sz.maxLife }))
+    });
+  }
+
+  function applyOnlineSnapshot(snap) {
+    const prevHalf = state.half;
+    state.running = snap.running;
+    state.half = snap.half;
+    state.matchLeft = snap.matchLeft;
+    state.elixirRate = snap.elixirRate;
+    state.blueScore = snap.blueScore;
+    state.redScore = snap.redScore;
+    state.blueLineOuts = snap.blueLineOuts;
+    state.redLineOuts = snap.redLineOuts;
+    state.blueAmhaeng = snap.blueAmhaeng;
+    state.blueElixir = snap.blueElixir;
+    state.redElixir = snap.redElixir;
+    state.redHand = snap.redHand || state.redHand;
+    state.redQueue = snap.redQueue || state.redQueue;
+    state.goalFreezeTimer = snap.goalFreezeTimer || 0;
+    state.units = snap.units || [];
+    state.projectiles = snap.projectiles || [];
+    state.spellZones = snap.spellZones || [];
+    const handKey = `${state.redHand.join(',')}|${state.redQueue[0] || ''}`;
+    if (handKey !== lastGuestHandKey || prevHalf !== state.half) {
+      lastGuestHandKey = handKey;
+      renderHandUI();
+      updateTopRolePlaque();
+    }
+    updateScoreHUD();
+  }
+
+  function handleOnlineMessage(msg) {
+    if (!msg || !msg.t) return;
+    if (isHostOnline()) {
+      if (msg.t === 'play' && state.running) {
+        playCard('red', msg.slotIdx, msg.x, msg.y);
+      } else if (msg.t === 'skill' && state.running) {
+        tryTriggerUnitActiveSkill(msg.x, msg.y, null, 'red');
+      } else if (msg.t === 'emote') {
+        spawnEmoteToast(msg.msg, false);
+        window.sfx.cardSelect();
+      } else if (msg.t === 'rematch') {
+        startMatch();
+      }
+      return;
+    }
+    // Guest 수신 처리
+    if (msg.t === 'snap') {
+      applyOnlineSnapshot(msg);
+    } else if (msg.t === 'start') {
+      window.sfx.init();
+      lobbyModal.classList.add('hidden');
+      resultModal.classList.add('hidden');
+      state.running = true;
+      state.half = 1;
+      state.selectedSlot = null;
+      state.particles = [];
+      state.confetti = [];
+      state.floatingTexts = [];
+      state.shockwaves = [];
+      resizeCanvas();
+      updateTopRolePlaque();
+      updateScoreHUD();
+      renderHandUI();
+      window.sfx.matchStart();
+      window.sfx.setMode('battle');
+      window.sfx.voice('오징어 땅콩, 시작!', { force: true });
+      showBanner('온라인 대전 시작!', '전반전: 수비편! 오징어 안에서 만세통을 지켜라!', '#80d8ff', 2600);
+    } else if (msg.t === 'ev') {
+      if (msg.kind === 'deploy') {
+        spawnDustBurst(msg.x, msg.y, 10);
+        window.sfx.deploy();
+      } else if (msg.kind === 'spell') {
+        window.sfx.spell(msg.spellKind);
+        if (msg.spellKind === 'knock_wave') {
+          spawnDustBurst(msg.x, msg.y, 24, 'rgba(225, 194, 145, 0.9)', 0.22);
+          addFloatingText(msg.x, msg.y - 0.03, '흙먼지 돌풍!', '#ffe082', 15);
+          state.shakeTimer = Math.max(state.shakeTimer, 0.12);
+        } else {
+          addFloatingText(msg.x, msg.y - 0.03, '🥜땅콩물약! 광폭 가속!', '#ff80fc', 15);
+        }
+      } else if (msg.kind === 'amhaeng') {
+        window.sfx.ironJump();
+        spawnShockwave(msg.x, msg.y, '#ffea00', 0.19, 0.5);
+        spawnDustBurst(msg.x, msg.y, 16, 'rgba(255, 224, 102, 0.94)', 0.18);
+        addFloatingText(msg.x, msg.y - 0.055, `👑암행어사! ${msg.text || ''}`, '#ffea00', 13.5);
+      } else if (msg.kind === 'out') {
+        window.sfx.lineOut();
+        const mine = msg.scorer === 'red';
+        spawnShockwave(msg.x, msg.y, mine ? '#69f0ae' : '#ff5252', 0.15, 0.38);
+        spawnDustBurst(msg.x, msg.y, 18, 'rgba(255, 110, 90, 0.9)', 0.2);
+        addFloatingText(msg.x, msg.y - 0.035, `${msg.text} 아웃!${mine ? ' +1💧' : ''}`, mine ? '#69f0ae' : '#ff6e63', 14);
+        state.shakeTimer = Math.max(state.shakeTimer, 0.12);
+      } else if (msg.kind === 'skill') {
+        if (msg.skill === 'dash') {
+          spawnShockwave(msg.x, msg.y, '#69f0ae', 0.11, 0.3);
+          addFloatingText(msg.x, msg.y - 0.04, '제비 스텝!', '#69f0ae', 13);
+          window.sfx.skillDash();
+        } else if (msg.skill === 'slam') {
+          spawnShockwave(msg.x, msg.y, '#ffab40', 0.14, 0.36);
+          addFloatingText(msg.x, msg.y - 0.04, '어깨빵!', '#ffab40', 14);
+          window.sfx.skillSlam();
+        } else {
+          spawnShockwave(msg.x, msg.y, '#80d8ff', 0.11, 0.3);
+          addFloatingText(msg.x, msg.y - 0.04, '연속 사격!', '#80d8ff', 13);
+          window.sfx.skillRapid();
+        }
+      } else if (msg.kind === 'goal') {
+        state.blueScore = msg.blueScore;
+        state.redScore = msg.redScore;
+        spawnGoalConfetti();
+        state.shakeTimer = 0.4;
+        state.flash = 1;
+        const iScored = msg.team === 'red';
+        state.flashColor = iScored ? '255,215,64' : '255,82,82';
+        if (iScored) window.sfx.goal();
+        else window.sfx.concede();
+        window.sfx.voice('만세!', { force: true, rate: 1.05, pitch: 1.3 });
+        showBanner(iScored ? '만세!!' : '만세 허용!', iScored ? `${msg.unitName} 만세통 돌파! +1점 👑` : '상대가 만세통을 밟았습니다!', iScored ? '#ffca28' : '#ff6e63', 2300);
+        updateScoreHUD();
+      } else if (msg.kind === 'halftime') {
+        state.half = 2;
+        window.sfx.halftime();
+        window.sfx.setMode('battle');
+        window.sfx.voice('공수 교대!', { force: true });
+        showBanner('공수 교대!', `전반 ${msg.blueScore}:${msg.redScore} → 후반전 이제 [공격편]! 목을 건너 만세통 돌파!`, '#80d8ff', 2800);
+        updateTopRolePlaque();
+      } else if (msg.kind === 'fever') {
+        window.sfx.fever();
+        window.sfx.setMode('fever');
+        showBanner('⚡2x 엘릭서!', '피버 타임! 남은 30초 총공세!', '#f48fb1', 1800);
+      } else if (msg.kind === 'clutch') {
+        window.sfx.setMode('clutch');
+      } else if (msg.kind === 'emote') {
+        spawnEmoteToast(msg.msg, false);
+        window.sfx.cardSelect();
+      } else if (msg.kind === 'finish') {
+        state.blueScore = msg.blueScore;
+        state.redScore = msg.redScore;
+        state.blueLineOuts = msg.blueLineOuts;
+        state.redLineOuts = msg.redLineOuts;
+        finishMatch(true);
+      }
+    }
+  }
+
   // ───────────── UI ─────────────
   function renderHandUI() {
     handContainer.innerHTML = '';
-    state.blueHand.forEach((cardId, idx) => {
+    const me = myTeam();
+    const hand = me === 'blue' ? state.blueHand : state.redHand;
+    const queue = me === 'blue' ? state.blueQueue : state.redQueue;
+    const myElixir = me === 'blue' ? state.blueElixir : state.redElixir;
+    hand.forEach((cardId, idx) => {
       const card = window.CARD_BY_ID[cardId];
       if (!card) return;
-      const affordable = state.blueElixir >= card.cost;
+      const affordable = myElixir >= card.cost;
       const cardEl = document.createElement('div');
       cardEl.className = `hand-card ${state.selectedSlot === idx ? 'selected' : ''} ${!affordable ? 'locked' : ''}`;
       cardEl.dataset.slot = idx;
-      const fillPct = Math.min(100, (state.blueElixir / card.cost) * 100);
+      const fillPct = Math.min(100, (myElixir / card.cost) * 100);
       cardEl.innerHTML = `
         <div class="card-elixir-fill" style="height:${affordable ? 0 : fillPct}%"></div>
         <div class="card-top-row">
@@ -1566,12 +1811,12 @@
         state.pointer.dragging = true;
         state.pointer.slotIdx = idx;
         state.pointer.onCourt = false;
-        dragGhostEl.innerHTML = `<div style="width:44px;height:44px">${window.getCardSVG(card.id)}</div><span style="font-size:10px;font-weight:900;color:#231409">${card.name}</span>`;
+        dragGhostEl.innerHTML = `<div style="width:40px;height:40px">${window.getCardSVG(card.id)}</div><span style="font-size:10px;font-weight:900;color:#231409">${card.name}</span>`;
         renderHandUI();
       });
       handContainer.appendChild(cardEl);
     });
-    const nextCard = window.CARD_BY_ID[state.blueQueue[0]];
+    const nextCard = window.CARD_BY_ID[queue[0]];
     if (nextCard) {
       nextPreviewEl.innerHTML = `
         <div class="mini-cost">${nextCard.cost}</div>
@@ -1579,28 +1824,6 @@
         <div class="mini-name">${nextCard.name}</div>
       `;
     }
-  }
-
-  function renderP2Bar() {
-    if (state.mode !== 'local2p') {
-      p2BarEl.classList.remove('active');
-      return;
-    }
-    p2BarEl.classList.add('active');
-    p2CardsEl.innerHTML = '';
-    state.redHand.forEach((cid, idx) => {
-      const c = window.CARD_BY_ID[cid];
-      const btn = document.createElement('button');
-      btn.className = `p2-btn ${state.p2SelectedSlot === idx ? 'selected' : ''} ${state.redElixir < c.cost ? 'locked' : ''}`;
-      btn.textContent = `${c.cost}💧${c.name}`;
-      btn.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        state.p2SelectedSlot = idx;
-        window.sfx.cardSelect();
-        renderP2Bar();
-      });
-      p2CardsEl.appendChild(btn);
-    });
   }
 
   function updateScoreHUD() {
@@ -1612,9 +1835,10 @@
   }
 
   function updateTopRolePlaque() {
-    const mine = roleOf('blue') === 'offense' ? '공격' : '수비';
-    if (state.mode === 'local2p') {
-      topRoleNameEl.textContent = `1P ${mine} · 2P ${mine === '공격' ? '수비' : '공격'}`;
+    const me = myTeam();
+    const mine = roleOf(me) === 'offense' ? '공격' : '수비';
+    if (state.mode === 'online') {
+      topRoleNameEl.textContent = `🌐 ${me === 'blue' ? '방장' : '도전자'} (${mine}편)`;
     } else {
       topRoleNameEl.textContent = `플레이어 (${mine}편)`;
     }
@@ -1622,26 +1846,22 @@
   }
 
   function syncLiveHUD() {
-    elixirOrbValEl.textContent = Math.floor(state.blueElixir);
-    elixirFillEl.style.width = `${(state.blueElixir / 10) * 100}%`;
+    const me = myTeam();
+    const myElixir = me === 'blue' ? state.blueElixir : state.redElixir;
+    const myHand = me === 'blue' ? state.blueHand : state.redHand;
+    elixirOrbValEl.textContent = Math.floor(myElixir);
+    elixirFillEl.style.width = `${(myElixir / 10) * 100}%`;
     handContainer.querySelectorAll('.hand-card').forEach((node, idx) => {
-      const c = window.CARD_BY_ID[state.blueHand[idx]];
+      const c = window.CARD_BY_ID[myHand[idx]];
       if (!c) return;
-      const ok = state.blueElixir >= c.cost;
+      const ok = myElixir >= c.cost;
       node.classList.toggle('locked', !ok);
       const fillBar = node.querySelector('.card-elixir-fill');
-      if (fillBar) fillBar.style.height = ok ? '0%' : `${Math.min(100, (state.blueElixir / c.cost) * 100)}%`;
+      if (fillBar) fillBar.style.height = ok ? '0%' : `${Math.min(100, (myElixir / c.cost) * 100)}%`;
     });
-    if (state.mode === 'local2p') {
-      p2ElixirEl.textContent = `2P 💧${Math.floor(state.redElixir)}`;
-      p2CardsEl.querySelectorAll('.p2-btn').forEach((b, idx) => {
-        const c = window.CARD_BY_ID[state.redHand[idx]];
-        if (c) b.classList.toggle('locked', state.redElixir < c.cost);
-      });
-    }
     const sec = Math.max(0, Math.ceil(state.matchLeft));
     timerValEl.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-    const mine = roleOf('blue') === 'offense' ? '공격' : '수비';
+    const mine = roleOf(me) === 'offense' ? '공격' : '수비';
     timerLabelEl.textContent = `${state.half === 1 ? '전반' : '후반'}(${mine}):`;
     const isFever = state.elixirRate >= 2;
     timerPlaqueEl.classList.toggle('fever', isFever || sec <= 10);
@@ -1658,6 +1878,18 @@
   }
 
   function tryPlayerDeploy(slotIdx, nx, ny) {
+    if (isGuestOnline()) {
+      const card = window.CARD_BY_ID[state.redHand[slotIdx]];
+      if (!card || state.redElixir < card.cost) {
+        addFloatingText(nx, ny, '엘릭서 부족!', '#ff80fc', 13);
+        window.sfx.denied();
+        return;
+      }
+      window.onlineNet.send({ t: 'play', slotIdx, x: nx, y: ny });
+      state.selectedSlot = null;
+      renderHandUI();
+      return;
+    }
     const ok = playCard('blue', slotIdx, nx, ny);
     if (!ok) {
       addFloatingText(nx, ny, '엘릭서 부족!', '#ff80fc', 13);
@@ -1697,21 +1929,24 @@
       tryPlayerDeploy(state.selectedSlot, nx, ny);
       return;
     }
-    if (tryTriggerUnitActiveSkill(nx, ny)) return;
-    // 같은 폰 2P: 2P 의 구역(공격=바깥 / 수비=안)을 터치하면 2P 카드 배치
-    if (state.mode === 'local2p') {
-      const card = window.CARD_BY_ID[state.redHand[state.p2SelectedSlot]];
-      if (!card) return;
-      const inZone = card.type === 'spell' || (roleOf('red') === 'defense' ? inside(nx, ny) : !inside(nx, ny) && ny >= 0.5);
-      if (inZone && !playCard('red', state.p2SelectedSlot, nx, ny)) {
-        addFloatingText(nx, ny, '2P 엘릭서 부족!', '#ff80fc', 13);
-        window.sfx.denied();
-      }
+    if (isGuestOnline()) {
+      window.onlineNet.send({ t: 'skill', x: nx, y: ny });
+      return;
     }
+    tryTriggerUnitActiveSkill(nx, ny, null, 'blue');
   });
 
   // ───────────── 경기 시작/종료 ─────────────
   function startMatch() {
+    if (state.mode === 'online' && !isOnline()) {
+      onlineStatusEl.textContent = '먼저 [방 만들기] 또는 친구의 방 코드로 [입장]을 완료해주세요!';
+      window.sfx.denied();
+      return;
+    }
+    if (isGuestOnline()) {
+      window.onlineNet.send({ t: 'rematch' });
+      return;
+    }
     window.sfx.init();
     lobbyModal.classList.add('hidden');
     resultModal.classList.add('hidden');
@@ -1753,65 +1988,82 @@
     updateTopRolePlaque();
     updateScoreHUD();
     renderHandUI();
-    renderP2Bar();
     window.sfx.matchStart();
     window.sfx.setMode('battle');
     window.sfx.voice('오징어 땅콩, 시작!', { force: true });
     const sub =
-      state.mode === 'local2p'
-        ? '전반전: 1P 공격편 · 2P 수비편!'
+      state.mode === 'online'
+        ? '온라인 1:1 전반전! 선은 절대 못 넘어요! 목을 건너 강해진 뒤 문으로 돌파!'
         : '선은 절대 못 넘어요! 삼각형 밑 목을 건너 강해진 뒤 문(입구)으로 만세통 돌파!';
     showBanner('전반전 시작!', sub, '#ffca28', 2600);
+    if (isHostOnline()) {
+      window.onlineNet.send({ t: 'start' });
+      sendOnlineSnapshot();
+    }
   }
 
-  function finishMatch() {
+  function finishMatch(fromHost = false) {
     state.running = false;
     window.sfx.whistle(true);
-    let won = state.blueScore > state.redScore;
-    let draw = state.blueScore === state.redScore;
+    const me = myTeam();
+    const myScore = me === 'blue' ? state.blueScore : state.redScore;
+    const foeScore = me === 'blue' ? state.redScore : state.blueScore;
+    const myOuts = me === 'blue' ? state.blueLineOuts : state.redLineOuts;
+    const foeOuts = me === 'blue' ? state.redLineOuts : state.blueLineOuts;
+    let won = myScore > foeScore;
+    let draw = myScore === foeScore;
     let tiebreak = '';
-    if (draw && state.blueLineOuts !== state.redLineOuts) {
-      won = state.blueLineOuts > state.redLineOuts;
+    if (draw && myOuts !== foeOuts) {
+      won = myOuts > foeOuts;
       draw = false;
       tiebreak = ' (아웃 수 판정승)';
     }
-    let trophyDelta = 0;
-    if (state.mode !== 'local2p') {
-      trophyDelta = won ? 30 + state.blueScore * 3 : draw ? 0 : -18;
-      state.trophies = Math.max(0, state.trophies + trophyDelta);
-      try {
-        localStorage.setItem('ojt_trophies', String(state.trophies));
-      } catch (e) {
-        /* ignore */
-      }
+    if (!fromHost && isHostOnline()) {
+      sendNetEv({
+        t: 'ev',
+        kind: 'finish',
+        blueScore: state.blueScore,
+        redScore: state.redScore,
+        blueLineOuts: state.blueLineOuts,
+        redLineOuts: state.redLineOuts
+      });
+    }
+    const trophyDelta = won ? 30 + myScore * 3 : draw ? 0 : -18;
+    state.trophies = Math.max(0, state.trophies + trophyDelta);
+    try {
+      localStorage.setItem('ojt_trophies', String(state.trophies));
+    } catch (e) {
+      /* ignore */
     }
     trophyValEl.textContent = state.trophies;
     const resTitle = document.getElementById('res-title');
     const resScore = document.getElementById('res-score');
     const resStats = document.getElementById('res-stats');
-    if (state.mode === 'local2p') {
-      resTitle.textContent = draw ? '무승부!' : won ? '👑 1P 승리!' : '👑 2P 승리!';
-      resTitle.style.color = won ? '#ffd54f' : '#ff8a80';
-    } else {
-      resTitle.textContent = draw ? '무승부!' : won ? '🏆 만세! 승리!' : '아쉬운 패배!';
-      resTitle.style.color = draw ? '#ffe082' : won ? '#ffd54f' : '#ff8a80';
-    }
+    resTitle.textContent = draw ? '무승부!' : won ? '🏆 만세! 승리!' : '아쉬운 패배!';
+    resTitle.style.color = draw ? '#ffe082' : won ? '#ffd54f' : '#ff8a80';
     if (draw) window.sfx.draw();
-    else if (won || state.mode === 'local2p') window.sfx.victory();
+    else if (won) window.sfx.victory();
     else window.sfx.defeat();
     if (!draw) window.sfx.voice(won ? '승리! 만세!' : '패배!', { force: true });
-    const deltaStr =
-      state.mode === 'local2p' ? '로컬 1:1 친선전' : `트로피 ${trophyDelta >= 0 ? '+' + trophyDelta : trophyDelta} (현재 🏆 ${state.trophies})`;
+    const modeLabel = state.mode === 'online' ? '🌐 온라인 1:1 대전 · ' : '';
+    const deltaStr = `${modeLabel}트로피 ${trophyDelta >= 0 ? '+' + trophyDelta : trophyDelta} (현재 🏆 ${state.trophies})`;
     resScore.textContent = `최종 스코어  ${state.blueScore} : ${state.redScore}${tiebreak}`;
     resStats.innerHTML = `
       <div>${deltaStr}</div>
       <div style="margin-top:4px;font-size:12px;color:#f3d6b1">
-        아웃시킨 수: <strong>${state.blueLineOuts}</strong> · 아웃당한 수: ${state.redLineOuts} · 암행어사: ${state.blueAmhaeng}회${
-          state.maxCombo >= 2 ? ` · 최고 ${state.maxCombo}연속 아웃!` : ''
-        }
+        아웃시킨 수: <strong>${myOuts}</strong> · 아웃당한 수: ${foeOuts}${
+          me === 'blue' ? ` · 암행어사: ${state.blueAmhaeng}회` : ''
+        }${state.maxCombo >= 2 ? ` · 최고 ${state.maxCombo}연속 아웃!` : ''}
       </div>
     `;
     setTimeout(() => resultModal.classList.remove('hidden'), 900);
+  }
+
+  function updateLobbyModeUI() {
+    const online = state.mode === 'online';
+    diffRowEl.style.display = online ? 'none' : 'flex';
+    onlinePanelEl.classList.toggle('active', online);
+    startBattleBtn.style.display = online ? 'none' : 'block';
   }
 
   function setupLobbyAndControls() {
@@ -1823,7 +2075,7 @@
       item.className = 'deck-mini-item';
       item.innerHTML = `
         <div class="dm-top"><span style="color:#9c14b8">${c.cost}💧</span><span>${c.rpsKor}</span></div>
-        <div style="width:32px;height:30px">${window.getCardSVG(c.id)}</div>
+        <div style="width:30px;height:28px">${window.getCardSVG(c.id)}</div>
         <div class="dm-name">${c.name}</div>
         <div class="dm-role">${c.role.slice(0, 6)}</div>
       `;
@@ -1839,6 +2091,7 @@
         document.querySelectorAll('.mode-btn[data-mode]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         state.mode = btn.dataset.mode;
+        updateLobbyModeUI();
         window.sfx.cardSelect();
       });
     });
@@ -1851,7 +2104,80 @@
       });
     });
 
-    document.getElementById('start-battle-btn').addEventListener('click', startMatch);
+    // ── 온라인 1:1 방 만들기 / 초대 링크 / 입장 ──
+    if (window.onlineNet) {
+      window.onlineNet.onStatus = (msg) => {
+        onlineStatusEl.textContent = msg;
+      };
+      window.onlineNet.onConnected = (role) => {
+        window.sfx.cardSelect();
+        if (role === 'host') {
+          setTimeout(() => startMatch(), 450);
+        }
+      };
+      window.onlineNet.onMessage = handleOnlineMessage;
+      window.onlineNet.onDisconnect = () => {
+        if (state.running) {
+          state.running = false;
+          showBanner('연결 종료', '상대방과의 온라인 연결이 끊어졌습니다.', '#ff6e63', 2400);
+          setTimeout(() => {
+            lobbyModal.classList.remove('hidden');
+            window.sfx.setMode('lobby');
+          }, 1600);
+        }
+      };
+
+      createRoomBtn.addEventListener('click', async () => {
+        window.sfx.init();
+        window.sfx.cardSelect();
+        createRoomBtn.disabled = true;
+        try {
+          const code = await window.onlineNet.createRoom();
+          onlineCodeNum.textContent = code;
+          onlineCodeBox.classList.add('active');
+        } catch (e) {
+          onlineCodeBox.classList.remove('active');
+        } finally {
+          createRoomBtn.disabled = false;
+        }
+      });
+
+      copyInviteBtn.addEventListener('click', async () => {
+        const url = window.onlineNet.getInviteUrl();
+        try {
+          await navigator.clipboard.writeText(url);
+          onlineStatusEl.textContent = '📋 초대 링크 복사 완료! 카톡이나 문자로 친구에게 보내세요.';
+        } catch (e) {
+          onlineStatusEl.textContent = `방 코드 [${window.onlineNet.roomCode}]를 친구에게 알려주세요!`;
+        }
+        window.sfx.cardSelect();
+      });
+
+      joinRoomBtn.addEventListener('click', async () => {
+        window.sfx.init();
+        window.sfx.cardSelect();
+        joinRoomBtn.disabled = true;
+        try {
+          await window.onlineNet.joinRoom(joinCodeInput.value);
+        } catch (e) {
+          /* status already updated */
+        } finally {
+          joinRoomBtn.disabled = false;
+        }
+      });
+
+      // ?room=XXXX 초대 링크로 접속 시 자동 온라인 모드 전환 & 코드 입력
+      const roomParam = new URLSearchParams(window.location.search).get('room');
+      if (roomParam) {
+        state.mode = 'online';
+        document.querySelectorAll('.mode-btn[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'online'));
+        joinCodeInput.value = roomParam.replace(/[^0-9A-Za-z]/g, '').slice(0, 6);
+        onlineStatusEl.textContent = `초대받은 방 [${joinCodeInput.value}]! [입장] 버튼을 눌러 대전을 시작하세요!`;
+      }
+    }
+    updateLobbyModeUI();
+
+    startBattleBtn.addEventListener('click', startMatch);
     document.getElementById('rematch-btn').addEventListener('click', startMatch);
     document.getElementById('back-lobby-btn').addEventListener('click', () => {
       resultModal.classList.add('hidden');
@@ -1889,6 +2215,7 @@
     // PC 키보드 단축키: 1~4 카드 선택, Space 선두 유닛 스킬, M 배경음 토글
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      if (document.activeElement === joinCodeInput) return;
       if (e.key === 'm' || e.key === 'M') {
         if (musicBtn) musicBtn.click();
         return;
@@ -1901,10 +2228,14 @@
         renderHandUI();
       } else if (e.code === 'Space') {
         e.preventDefault();
+        const me = myTeam();
         const ready = state.units
-          .filter((u) => u.team === 'blue' && !u.dead && u.spawnDelay <= 0 && u.dashCooldown <= 0)
+          .filter((u) => u.team === me && !u.dead && u.spawnDelay <= 0 && u.dashCooldown <= 0 && !u.neckJump)
           .sort((a, b) => a.y - b.y);
-        if (ready.length) tryTriggerUnitActiveSkill(ready[0].x, ready[0].y, ready[0]);
+        if (ready.length) {
+          if (isGuestOnline()) window.onlineNet.send({ t: 'skill', x: ready[0].x, y: ready[0].y });
+          else tryTriggerUnitActiveSkill(ready[0].x, ready[0].y, ready[0], 'blue');
+        }
       }
     });
 
@@ -1917,7 +2248,10 @@
         emotePopover.classList.remove('open');
         spawnEmoteToast(em.dataset.msg, true);
         window.sfx.cardSelect();
-        if (state.mode !== 'local2p' && Math.random() < 0.65) {
+        if (isOnline()) {
+          if (isGuestOnline()) window.onlineNet.send({ t: 'emote', msg: em.dataset.msg });
+          else window.onlineNet.send({ t: 'ev', kind: 'emote', msg: em.dataset.msg });
+        } else if (Math.random() < 0.65) {
           const replies = ['흥! 이번엔 내가 막는다! 😤', '깽깽이 조심해~! 😜', '천하장사 출동이다! 💪', '선 밟지 마라~! 👀'];
           setTimeout(() => spawnEmoteToast(replies[Math.floor(Math.random() * replies.length)], false), 700);
         }

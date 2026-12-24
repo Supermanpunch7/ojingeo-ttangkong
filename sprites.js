@@ -294,23 +294,23 @@ window.getCardSVG = function (cardId) {
 //  공격편은 오징어 분필선을 절대 넘을 수 없으며, 목을 좌↔우로 건너면 암행어사로 대폭 강해진다!
 // ─────────────────────────────────────────────────────────────
 window.COURT_GEO = {
-  circle: { x: 0.5, y: 0.215, r: 0.078 }, // r 은 가로폭 기준 (상단 HUD 아래 완전 노출)
-  triBaseY: 0.485,
-  triLeft: 0.16,
-  triRight: 0.84,
-  neckLeft: 0.44,
-  neckRight: 0.56,
-  neckTop: 0.485,
-  neckBottom: 0.555,
-  sqLeft: 0.2,
-  sqRight: 0.8,
-  sqTop: 0.555,
-  sqBottom: 0.87,
-  doorLeft: 0.41,
-  doorRight: 0.59,
-  waistY: 0.52, // 삼각형 밑 좁은 목 중앙 Y (좌↔우 점프 건너기 구간)
-  riverLeft: { x: 0.37, y: 0.52 },
-  riverRight: { x: 0.63, y: 0.52 }
+  circle: { x: 0.5, y: 0.165, r: 0.086 }, // 상단 슬림 HUD 바로 아래부터 최대화
+  triBaseY: 0.465,
+  triLeft: 0.11,
+  triRight: 0.89,
+  neckLeft: 0.43,
+  neckRight: 0.57,
+  neckTop: 0.465,
+  neckBottom: 0.54,
+  sqLeft: 0.16,
+  sqRight: 0.84,
+  sqTop: 0.54,
+  sqBottom: 0.905,
+  doorLeft: 0.4,
+  doorRight: 0.6,
+  waistY: 0.502, // 삼각형 밑 좁은 목 중앙 Y (좌↔우 점프 건너기 구간)
+  riverLeft: { x: 0.35, y: 0.502 },
+  riverRight: { x: 0.65, y: 0.502 }
 };
 
 // 캔버스 세로/가로 비율 (원 판정을 화면 비율에 맞추기 위함). bakeCourtCanvas 에서 갱신.
@@ -513,9 +513,9 @@ window.bakeCourtCanvas = function (w, h) {
     ctx.stroke();
     ctx.restore();
   };
-  drawRedTriangle(X(g.riverLeft.x - 0.045), Y(g.riverLeft.y), w * 0.032);
-  drawRedTriangle(X(g.riverRight.x + 0.045), Y(g.riverRight.y), w * 0.032);
-  drawRedTriangle(X(0.5), Y(g.sqBottom + 0.045), w * 0.038);
+  drawRedTriangle(X(g.riverLeft.x - 0.055), Y(g.riverLeft.y), w * 0.032);
+  drawRedTriangle(X(g.riverRight.x + 0.055), Y(g.riverRight.y), w * 0.032);
+  drawRedTriangle(X(0.5), Y(g.sqBottom + 0.036), w * 0.036);
 
   const drawDirtLabel = (txt, nx, ny, sizePx = 14, alpha = 0.78) => {
     ctx.save();
@@ -529,17 +529,17 @@ window.bakeCourtCanvas = function (w, h) {
     ctx.restore();
   };
   const fs = Math.max(12, w * 0.034);
-  drawDirtLabel('만세통', 0.5, g.circle.y, fs * 0.95, 0.88);
-  drawDirtLabel('세모통', 0.5, apexY + 0.055, fs * 0.88, 0.8);
-  drawDirtLabel('오징어 몸통', 0.5, 0.425, fs * 0.9, 0.78);
+  drawDirtLabel('만세통', 0.5, g.circle.y, fs * 0.98, 0.88);
+  drawDirtLabel('세모통', 0.5, apexY + 0.058, fs * 0.9, 0.8);
+  drawDirtLabel('오징어 몸통', 0.5, 0.405, fs * 0.92, 0.78);
   drawDirtLabel('목 건너기', 0.5, g.neckBottom + 0.024, fs * 0.72, 0.78);
-  drawDirtLabel('강', g.riverLeft.x - 0.045, g.riverLeft.y + 0.032, fs * 0.72, 0.75);
-  drawDirtLabel('강', g.riverRight.x + 0.045, g.riverRight.y + 0.032, fs * 0.72, 0.75);
-  drawDirtLabel('수비 권길', 0.5, 0.71, fs * 1.0, 0.8);
-  drawDirtLabel('문(입구)', 0.5, g.sqBottom + 0.088, fs * 0.88, 0.85);
-  drawDirtLabel('바깥마당', 0.1, 0.34, fs * 0.76, 0.72);
-  drawDirtLabel('바깥마당', 0.1, 0.72, fs * 0.72, 0.7);
-  drawDirtLabel('바깥마당', 0.9, 0.72, fs * 0.72, 0.7);
+  drawDirtLabel('강', g.riverLeft.x - 0.055, g.riverLeft.y + 0.03, fs * 0.72, 0.75);
+  drawDirtLabel('강', g.riverRight.x + 0.055, g.riverRight.y + 0.03, fs * 0.72, 0.75);
+  drawDirtLabel('수비 권길', 0.5, 0.73, fs * 1.05, 0.8);
+  drawDirtLabel('문(입구)', 0.5, g.sqBottom + 0.072, fs * 0.86, 0.85);
+  drawDirtLabel('바깥', 0.075, 0.3, fs * 0.7, 0.72);
+  drawDirtLabel('바깥마당', 0.078, 0.73, fs * 0.66, 0.7);
+  drawDirtLabel('바깥마당', 0.922, 0.73, fs * 0.66, 0.7);
 
   return off;
 };
