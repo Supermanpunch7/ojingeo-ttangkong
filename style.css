@@ -184,7 +184,8 @@ html, body {
   align-items: center;
   gap: 2px;
   flex-shrink: 0;
-  pointer-events: auto;
+  /* 점수판 자체는 터치를 먹지 않는다 — 아래 만세통 터치가 캔버스로 가게 (버튼만 auto) */
+  pointer-events: none;
 }
 
 .score-box {
@@ -1231,6 +1232,7 @@ html, body {
   color: #ffd54f;
   font-weight: 900;
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .version-bar {
