@@ -642,9 +642,9 @@ html, body {
   white-space: nowrap;
 }
 
-.card-rps-tag.scissors { background: rgba(38, 166, 91, 0.24); color: #0e5a2f; }
-.card-rps-tag.rock { background: rgba(217, 107, 39, 0.25); color: #7a3106; }
-.card-rps-tag.paper { background: rgba(41, 128, 185, 0.24); color: #0d466e; }
+.card-rps-tag.scissors { background: #f51d2d; color: #fff; } /* 가위 빨강 */
+.card-rps-tag.rock { background: #1267f2; color: #fff; } /* 바위 파랑 */
+.card-rps-tag.paper { background: #ffc400; color: #3a2a00; } /* 보 노랑 */
 .card-rps-tag.spell { background: rgba(142, 68, 173, 0.25); color: #52176e; }
 
 .card-art-box {
@@ -1712,7 +1712,11 @@ button:focus-visible, .ver-inline:focus-visible {
   line-height: 1;
 }
 #lobby-modal .dm-cost { color: #9c14b8; }
-#lobby-modal .dm-type { color: #3d2410; }
+#lobby-modal .dm-type { color: #3d2410; padding: 1px 6px; border-radius: 999px; }
+#lobby-modal .dm-type.rock { background: #1267f2; color: #fff; } /* 바위 파랑 */
+#lobby-modal .dm-type.scissors { background: #f51d2d; color: #fff; } /* 가위 빨강 */
+#lobby-modal .dm-type.paper { background: #ffc400; color: #3a2a00; } /* 보 노랑 */
+#lobby-modal .dm-type.spell { background: rgba(142, 68, 173, 0.25); color: #52176e; }
 #lobby-modal .dm-art {
   width: 54px;
   height: 46px;
@@ -1784,3 +1788,9 @@ button:focus-visible, .ver-inline:focus-visible {
   #lobby-modal .dm-art { width: 37px; height: 34px; }
   #lobby-modal .deck-mini-item .dm-name { font-size: 12px; }
 }
+
+/* 캐릭터 원본 크롭 PNG (카드 그림) + SVG 폴백 */
+.char-art-wrap { position: relative; display: block; width: 100%; height: 100%; }
+.char-art-img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.char-art-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#lobby-modal .dm-art .char-art-wrap svg { width: 100%; height: 100%; margin-top: 0; transform: none; }

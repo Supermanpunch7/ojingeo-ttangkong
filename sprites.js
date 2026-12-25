@@ -11,7 +11,7 @@ window.CARD_CATALOG = [
     cost: 3,
     type: 'unit',
     role: '초고속 러너',
-    desc: '양갈래 머리·파랑 멜빵치마 휘날리는 빠른 발 날쌘! 삼각형 밑 목을 건너 각성, [보] 상대로 2.15배 크리티컬!',
+    desc: '긴 갈색 머리 휘날리며 파란 원피스로 달리는 날쌘! 삼각형 밑 목을 건너 각성, [보] 상대로 2.15배 크리티컬!',
     hp: 580,
     dmg: 86,
     speed: 0.145,
@@ -26,7 +26,7 @@ window.CARD_CATALOG = [
   },
   {
     id: 'cheonha',
-    name: '장사',
+    name: '천하장사',
     gender: 'male',
     cry: '비켜라!',
     rps: 'rock',
@@ -34,7 +34,7 @@ window.CARD_CATALOG = [
     cost: 4,
     type: 'unit',
     role: '씨름 탱커',
-    desc: '넓은 어깨·상투·수염의 씨름꾼 장사! 묵직한 손바닥 밀치기로 선 너머 아웃! [가위] 천적!',
+    desc: '빨간 체육복을 입은 통통한 씨름 탱커 천하장사! 묵직한 손바닥 밀치기로 선 너머 아웃! [가위] 천적!',
     hp: 1380,
     dmg: 142,
     speed: 0.078,
@@ -49,7 +49,7 @@ window.CARD_CATALOG = [
   },
   {
     id: 'ttolttoli',
-    name: '똘똘',
+    name: '똘똘이',
     gender: 'male',
     cry: '받아라!',
     rps: 'paper',
@@ -57,7 +57,7 @@ window.CARD_CATALOG = [
     cost: 3,
     type: 'unit',
     role: '새총 저격',
-    desc: '안경 쓴 명석한 새총 소년 똘똘! 멀리서 도토리 새총으로 적을 둔화·경직, [바위] 탱커 천적!',
+    desc: '큰 동그란 안경·새총·허리 주머니의 똘똘이! 멀리서 도토리 새총으로 적을 둔화·경직, [바위] 탱커 천적!',
     hp: 520,
     dmg: 92,
     speed: 0.088,
@@ -74,7 +74,7 @@ window.CARD_CATALOG = [
   },
   {
     id: 'dolsoe',
-    name: '멜빵바지',
+    name: '멜빵치마',
     gender: 'female',
     cry: '돌격! 만세통이다!',
     rps: 'rock',
@@ -82,7 +82,7 @@ window.CARD_CATALOG = [
     cost: 5,
     type: 'unit',
     role: '직진 돌격수',
-    desc: '댕기머리·멜빵치마 휘날리며 숙이고 돌격하는 소녀 멜빵바지! 싸움은 무시하고 만세통만 직진, 수비 문 출격 역습 최강!',
+    desc: '갈색 포니테일에 데님 멜빵치마를 입은 직진 돌격수 멜빵치마! 싸움은 무시하고 만세통만 직진, 수비 문 출격 역습 최강!',
     hp: 1650,
     dmg: 160,
     speed: 0.086,
@@ -105,7 +105,7 @@ window.CARD_CATALOG = [
     cost: 2,
     type: 'unit',
     role: '2인 속공',
-    desc: '가벼운 2코스트 남녀 쌍둥이 2인조! 소녀는 양갈래 머리·청록 멜빵치마로 튀어나가 상대를 교란합니다.',
+    desc: '초록 모자 소년과 긴 머리 소녀가 손잡은 남녀 쌍둥이 2인조! 가벼운 2코스트로 튀어나가 상대를 교란합니다.',
     hp: 340,
     dmg: 60,
     speed: 0.152,
@@ -128,7 +128,7 @@ window.CARD_CATALOG = [
     cost: 4,
     type: 'unit',
     role: '범위 구슬포',
-    desc: '양갈래 댕기 소녀 구슬의 유리 왕구슬! 뭉친 적들에게 범위 피해와 밀치기!',
+    desc: '파란 머리띠·초록 원피스에 파란 구슬과 주머니를 든 구슬의 유리 왕구슬! 뭉친 적들에게 범위 피해와 밀치기!',
     hp: 690,
     dmg: 112,
     speed: 0.082,
@@ -190,149 +190,163 @@ window.getRpsAdvantage = function (atkRps, defRps) {
   return 0.72; // Disadvantaged
 };
 
-// SVG Card Portraits matching the nostalgic Korean storybook aesthetic
-window.getCardSVG = function (cardId) {
+// SVG Card Portraits (이미지 로딩 실패 시 폴백)
+const getCardSVGFallback = function (cardId) {
   switch (cardId) {
-    case 'nalssen':
-      return `<svg viewBox="0 0 64 64">
-        <g stroke="#231409" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="12" y1="48" x2="36" y2="22" stroke="#7f8c8d" stroke-width="3"/>
-          <line x1="18" y1="20" x2="40" y2="45" stroke="#95a5a6" stroke-width="3"/>
-          <circle cx="13" cy="50" r="5.5" fill="none" stroke="#2c3e50" stroke-width="2.6"/>
-          <circle cx="17" cy="18" r="5.5" fill="none" stroke="#2c3e50" stroke-width="2.6"/>
-          <path d="M34 28 C31 36, 31 44, 34 49 L37 49 C35 42, 35 35, 36 29 Z" fill="#2b1a0e"/>
-          <path d="M54 28 C57 36, 57 44, 54 49 L51 49 C53 42, 53 35, 52 29 Z" fill="#2b1a0e"/>
-          <circle cx="44" cy="34" r="11" fill="#f3c69f"/>
-          <path d="M33 31 C34 20, 54 20, 55 31 C50 25, 38 25, 33 31 Z" fill="#2b1a0e"/>
-          <path d="M35 25 l-6 -4 l1 7 Z M53 25 l6 -4 l-1 7 Z" fill="#e74c3c"/>
-          <circle cx="41" cy="35" r="1.5" fill="#1b0f06" stroke="none"/>
-          <circle cx="48" cy="35" r="1.5" fill="#1b0f06" stroke="none"/>
-          <ellipse cx="37" cy="38" rx="2" ry="1.2" fill="rgba(255,110,110,0.5)" stroke="none"/>
-          <ellipse cx="51" cy="38" rx="2" ry="1.2" fill="rgba(255,110,110,0.5)" stroke="none"/>
-          <path d="M42 40 Q45 43 48 40" fill="none" stroke-width="1.8"/>
-          <path d="M37 45 L51 45 L51 49 L37 49 Z" fill="#ffd54f"/>
-          <path d="M37 48 L51 48 L56 60 L32 60 Z" fill="#3f51b5"/>
-          <path d="M41 49 L39 59 M44 49 L44 60 M47 49 L49 59" fill="none" stroke="#7986cb" stroke-width="1.4"/>
-          <rect x="36" y="47" width="16" height="3" rx="1.2" fill="#283593"/>
-          <line x1="39" y1="44" x2="39" y2="49" stroke="#3f51b5" stroke-width="3.4"/>
-          <line x1="49" y1="44" x2="49" y2="49" stroke="#3f51b5" stroke-width="3.4"/>
-          <circle cx="39" cy="48.5" r="1.5" fill="#f39c12" stroke="none"/>
-          <circle cx="49" cy="48.5" r="1.5" fill="#f39c12" stroke="none"/>
-          <text x="41" y="27" font-size="8" fill="#fff" stroke="none" font-weight="900">✂</text>
-        </g>
-      </svg>`;
     case 'cheonha':
+      // 천하장사: 검은 짧은 머리 + 빨간 체육복 상하(흰 줄무늬) + 빨간 신발, 통통한 몸
       return `<svg viewBox="0 0 64 64">
-        <g stroke="#231409" stroke-width="2.2" stroke-linejoin="round">
-          <path d="M13 56 C13 38, 53 38, 53 56 Z" fill="#f5f5f0"/>
-          <path d="M27 41 L33 51 L39 41" fill="none" stroke="#1f140c" stroke-width="3"/>
-          <rect x="24" y="51" width="18" height="4" fill="#c0392b"/>
-          <circle cx="33" cy="27" r="12" fill="#e5a97c"/>
-          <path d="M21 23 C23 13, 43 13, 45 23 C41 19, 25 19, 21 23 Z" fill="#1e140c"/>
-          <circle cx="33" cy="13" r="4.6" fill="#1e140c"/>
-          <path d="M24 33 C26 42, 40 42, 42 33 C38 37, 28 37, 24 33 Z" fill="#2b1a0e"/>
-          <path d="M26 24 L31 26 M40 24 L35 26" stroke="#1b0e05" stroke-width="2.4"/>
-          <circle cx="29" cy="28" r="1.5" fill="#1b0e05" stroke="none"/>
-          <circle cx="37" cy="28" r="1.5" fill="#1b0e05" stroke="none"/>
-          <polygon points="8,38 14,28 24,30 25,41 14,45" fill="#8d8b84"/>
-          <circle cx="51" cy="41" r="7" fill="#e5a97c"/>
-        </g>
-      </svg>`;
-    case 'ttolttoli':
-      return `<svg viewBox="0 0 64 64">
-        <g stroke="#231409" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
-          <rect x="22" y="41" width="20" height="16" rx="4" fill="#1f64b0"/>
-          <circle cx="32" cy="27" r="12" fill="#f4c9a4"/>
-          <path d="M20 25 C20 13, 44 13, 44 25 C38 20, 26 20, 20 25 Z" fill="#3a2312"/>
-          <circle cx="27.5" cy="28" r="4.3" fill="rgba(255,255,255,0.55)"/>
-          <circle cx="36.5" cy="28" r="4.3" fill="rgba(255,255,255,0.55)"/>
-          <line x1="31.8" y1="28" x2="32.2" y2="28"/>
-          <circle cx="27.5" cy="28" r="1.3" fill="#111" stroke="none"/>
-          <circle cx="36.5" cy="28" r="1.3" fill="#111" stroke="none"/>
-          <path d="M48 48 L48 36 M48 36 L43 27 M48 36 L53 27" fill="none" stroke="#8c5425" stroke-width="3.2"/>
-          <path d="M43 28 Q56 32 53 28" fill="none" stroke="#d35400" stroke-width="1.5"/>
-          <path d="M13 38 L13 28 M10 31 L13 25 L16 31" fill="none" stroke="#f4c9a4" stroke-width="2.5"/>
+        <g stroke="#17100b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 38 L7 47 M49 38 L57 47" stroke="#e62117" stroke-width="8"/>
+          <circle cx="7" cy="48" r="4.6" fill="#f6c39a"/>
+          <circle cx="57" cy="48" r="4.6" fill="#f6c39a"/>
+          <path d="M20 50 h10 v8 h-10 Z M34 50 h10 v8 h-10 Z" fill="#e62117"/>
+          <path d="M23 51 v6 M41 51 v6" stroke="#fff" stroke-width="1.8"/>
+          <ellipse cx="24" cy="60" rx="6" ry="3" fill="#e62117"/>
+          <ellipse cx="41" cy="60" rx="6" ry="3" fill="#e62117"/>
+          <rect x="14" y="33" width="36" height="20" rx="7" fill="#e62117"/>
+          <path d="M15 43 h34 M15 47 h34" stroke="#fff" stroke-width="2"/>
+          <path d="M32 34 v18" stroke="#17100b" stroke-width="1.8"/>
+          <path d="M17 37 l7 4 M47 37 l-7 4" stroke="#fff" stroke-width="2"/>
+          <circle cx="18" cy="22" r="3.6" fill="#f6c39a"/>
+          <circle cx="46" cy="22" r="3.6" fill="#f6c39a"/>
+          <rect x="18" y="7" width="28" height="27" rx="12" fill="#f6c39a"/>
+          <path d="M18 20 C18 8 25 5 32 5 C40 5 46 9 46 20 C42 15 22 15 18 20 Z" fill="#17100b"/>
+          <circle cx="27" cy="23" r="1.7" fill="#17100b" stroke="none"/>
+          <circle cx="37" cy="23" r="1.7" fill="#17100b" stroke="none"/>
+          <ellipse cx="23" cy="27" rx="2.7" ry="1.8" fill="#f49b8a" stroke="none"/>
+          <ellipse cx="41" cy="27" rx="2.7" ry="1.8" fill="#f49b8a" stroke="none"/>
+          <path d="M28.5 28 Q32 31 35.5 28" fill="none" stroke-width="2"/>
         </g>
       </svg>`;
     case 'dolsoe':
-      // 멜빵치마: 머리는 뒤로, 넓게 퍼지는 치마 + 밑단 아래 다리·신발이 보여 바지로 오해되지 않게
+      // 멜빵치마: 갈색 포니테일(흰 머리끈) + 데님 멜빵치마(금 단추) + 빨간 신발
       return `<svg viewBox="0 0 64 64">
-        <g stroke="#231409" stroke-width="2.2" stroke-linejoin="round">
-          <circle cx="9" cy="57" r="4" fill="#d5be97" opacity="0.8"/>
-          <circle cx="56" cy="57" r="4.6" fill="#e4cfa9" opacity="0.85"/>
-          <path d="M20 18 C14 26, 13 36, 16 44 L22 42 C20 34, 20 26, 23 20 Z" fill="#2b1a0e"/>
-          <path d="M44 18 C50 26, 51 36, 48 44 L42 42 C44 34, 44 26, 41 20 Z" fill="#2b1a0e"/>
-          <rect x="25.5" y="52" width="4.6" height="7" rx="2" fill="#f0bc8c"/>
-          <rect x="34" y="52" width="4.6" height="7" rx="2" fill="#f0bc8c"/>
-          <ellipse cx="27" cy="60" rx="4.4" ry="2.6" fill="#e74c3c"/>
-          <ellipse cx="37.5" cy="60" rx="4.4" ry="2.6" fill="#e74c3c"/>
-          <path d="M22 34 L42 34 L44 44 L20 44 Z" fill="#c94f7c"/>
-          <path d="M21 41 L43 41 L56 54 Q50 58 44 54.5 Q38 58 32 54.5 Q26 58 20 54.5 Q14 58 8 54 Z" fill="#34495e"/>
-          <path d="M26 44 L18 53 M32 44 L32 54 M38 44 L46 53" fill="none" stroke="#7fa3c4" stroke-width="1.7"/>
-          <rect x="20" y="40" width="24" height="4" rx="1.5" fill="#2c3e50"/>
-          <path d="M25 34 L28 34 L28 42 L25 42 Z M36 34 L39 34 L39 42 L36 42 Z" fill="#34495e"/>
-          <circle cx="26.5" cy="42" r="2" fill="#f39c12" stroke="none"/>
-          <circle cx="37.5" cy="42" r="2" fill="#f39c12" stroke="none"/>
-          <circle cx="15" cy="46" r="4.4" fill="#f0bc8c"/>
-          <circle cx="49" cy="46" r="4.4" fill="#f0bc8c"/>
-          <circle cx="32" cy="24" r="13" fill="#f0bc8c"/>
-          <path d="M19 21 C21 11, 43 11, 45 21 C40 16, 24 16, 19 21 Z" fill="#2b1a0e"/>
-          <path d="M44 13 l7 -4 l-1 8 Z M44 13 l-7 -4 l1 8 Z" fill="#e74c3c"/>
-          <path d="M19 18 L6 25 L10 30 L19 23 Z" fill="#e74c3c"/>
-          <path d="M47 18 L59 13 L57 21 L47 23 Z" fill="#c0392b"/>
-          <rect x="19" y="16" width="26" height="5" rx="2" fill="#e74c3c"/>
-          <circle cx="27" cy="25" r="1.7" fill="#111" stroke="none"/>
-          <circle cx="37" cy="25" r="1.7" fill="#111" stroke="none"/>
-          <path d="M24 22 l-2 -2 M40 22 l2 -2" stroke-width="1.6"/>
-          <ellipse cx="22" cy="29" rx="2.6" ry="1.6" fill="rgba(255,110,110,0.5)" stroke="none"/>
-          <ellipse cx="42" cy="29" rx="2.6" ry="1.6" fill="rgba(255,110,110,0.5)" stroke="none"/>
-          <path d="M28 31 Q32 34 36 31" fill="none" stroke-width="2.2"/>
+        <g stroke="#17100b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M38 9 C45 2 55 5 56 12 C57 18 51 20 47 18 C52 15 49 10 43 11 C40 12 38 12 38 9 Z" fill="#4a2a16"/>
+          <path d="M19 39 L11 48 M45 39 L53 48" stroke="#f6c39a" stroke-width="6"/>
+          <circle cx="10" cy="49" r="4.5" fill="#f6c39a"/>
+          <circle cx="54" cy="49" r="4.5" fill="#f6c39a"/>
+          <path d="M25 53 v5 M39 53 v5" stroke="#f6c39a" stroke-width="5"/>
+          <ellipse cx="24" cy="60" rx="5.5" ry="2.8" fill="#ef3b36"/>
+          <ellipse cx="40" cy="60" rx="5.5" ry="2.8" fill="#ef3b36"/>
+          <path d="M22 35 h20 l7 19 H15 Z" fill="#245b86"/>
+          <path d="M25 39 L20 52 M32 39 v14 M39 39 l5 13" stroke="#7db3d9" stroke-width="1.7" fill="none"/>
+          <path d="M23 31 v7 M41 31 v7" stroke="#245b86" stroke-width="5"/>
+          <rect x="21" y="36" width="22" height="5" fill="#1d4a70"/>
+          <circle cx="25" cy="38.5" r="2" fill="#f2b705" stroke="none"/>
+          <circle cx="39" cy="38.5" r="2" fill="#f2b705" stroke="none"/>
+          <circle cx="18" cy="22" r="3.5" fill="#f6c39a"/>
+          <circle cx="46" cy="22" r="3.5" fill="#f6c39a"/>
+          <rect x="18" y="8" width="28" height="26" rx="12" fill="#f6c39a"/>
+          <path d="M18 20 C19 9 27 6 34 7 C42 8 46 12 46 20 C41 15 23 15 18 20 Z" fill="#4a2a16"/>
+          <path d="M36 8 q4 -3 7 0" stroke="#fff" stroke-width="3" fill="none"/>
+          <circle cx="27" cy="23" r="1.8" fill="#17100b" stroke="none"/>
+          <circle cx="37" cy="23" r="1.8" fill="#17100b" stroke="none"/>
+          <ellipse cx="23" cy="27" rx="2.5" ry="1.7" fill="#f49b8a" stroke="none"/>
+          <ellipse cx="41" cy="27" rx="2.5" ry="1.7" fill="#f49b8a" stroke="none"/>
+          <path d="M28.5 28 Q32 31 35.5 28" fill="none" stroke-width="2"/>
+        </g>
+      </svg>`;
+    case 'nalssen':
+      // 날쌘: 긴 갈색 머리 휘날림 + 파란 원피스 + 달리는 자세·바람/먼지
+      return `<svg viewBox="0 0 64 64">
+        <g stroke="#17100b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 39 q8 -5 13 0 M6 49 q7 -6 13 -2 M51 51 q5 2 8 -2" fill="none" stroke-width="1.8"/>
+          <path d="M36 15 C25 8 12 13 7 22 L15 24 L8 31 L18 31 C14 38 20 42 27 40 L34 34 Z" fill="#4a2a16"/>
+          <path d="M38 52 L29 58 M47 52 L55 57" stroke="#f6c39a" stroke-width="5.5"/>
+          <ellipse cx="27" cy="59" rx="5" ry="2.7" fill="#7a4a21" transform="rotate(-18 27 59)"/>
+          <ellipse cx="57" cy="58" rx="5" ry="2.7" fill="#7a4a21" transform="rotate(18 57 58)"/>
+          <path d="M34 34 h17 l4 20 H31 Z" fill="#2f6df6"/>
+          <path d="M35 39 L27 45 M50 38 L58 34" stroke="#f6c39a" stroke-width="5.5"/>
+          <circle cx="26" cy="46" r="3.8" fill="#f6c39a"/>
+          <circle cx="59" cy="33" r="3.8" fill="#f6c39a"/>
+          <rect x="31" y="12" width="25" height="24" rx="11" fill="#f6c39a"/>
+          <path d="M31 23 C32 12 40 9 47 11 C53 13 56 17 56 24 C50 18 36 18 31 23 Z" fill="#4a2a16"/>
+          <circle cx="40" cy="24" r="1.7" fill="#17100b" stroke="none"/>
+          <circle cx="49" cy="24" r="1.7" fill="#17100b" stroke="none"/>
+          <ellipse cx="36" cy="28" rx="2.4" ry="1.6" fill="#f49b8a" stroke="none"/>
+          <ellipse cx="52" cy="28" rx="2.4" ry="1.6" fill="#f49b8a" stroke="none"/>
+          <path d="M40 29 Q44.5 33 49 29" fill="none" stroke-width="2"/>
         </g>
       </svg>`;
     case 'twins':
+      // 쌍둥이: 초록 모자 소년 + 긴 머리 소녀, 초록 티, 손잡고 나란히
       return `<svg viewBox="0 0 64 64">
-        <g stroke="#231409" stroke-width="2" stroke-linejoin="round">
-          <path d="M10 46 Q32 8 54 46" fill="none" stroke="#e74c3c" stroke-width="2.5" stroke-dasharray="3 2"/>
-          <circle cx="22" cy="31" r="9.5" fill="#f5cba7"/>
-          <path d="M13 28 C15 19, 29 19, 31 28 Z" fill="#27ae60"/>
-          <circle cx="19" cy="32" r="1.3" fill="#111" stroke="none"/>
-          <circle cx="25" cy="32" r="1.3" fill="#111" stroke="none"/>
-          <rect x="16" y="41" width="12" height="13" rx="3" fill="#2ecc71"/>
-          <path d="M34 30 C31 38, 31 45, 34 50 L37 50 C35 43, 35 36, 36 31 Z" fill="#2b1a0e"/>
-          <path d="M52 30 C55 38, 55 45, 52 50 L49 50 C51 43, 51 36, 50 31 Z" fill="#2b1a0e"/>
-          <circle cx="43" cy="33" r="9.5" fill="#f5cba7"/>
-          <path d="M34 30 C36 21, 50 21, 52 30 C48 25, 38 25, 34 30 Z" fill="#2b1a0e"/>
-          <path d="M35 25 l-5 -3 l1 6 Z M51 25 l5 -3 l-1 6 Z" fill="#e74c3c"/>
-          <circle cx="40" cy="34" r="1.3" fill="#111" stroke="none"/>
-          <circle cx="46" cy="34" r="1.3" fill="#111" stroke="none"/>
-          <ellipse cx="37" cy="37" rx="2" ry="1.2" fill="rgba(255,110,110,0.5)" stroke="none"/>
-          <ellipse cx="49" cy="37" rx="2" ry="1.2" fill="rgba(255,110,110,0.5)" stroke="none"/>
-          <path d="M37 42 L49 42 L49 46 L37 46 Z" fill="#e67e22"/>
-          <path d="M37 45 L49 45 L53 56 L33 56 Z" fill="#00897b"/>
-          <path d="M40 46 L38.5 55 M43 46 L43 56 M46 46 L47.5 55" fill="none" stroke="#4db6ac" stroke-width="1.3"/>
-          <rect x="36" y="44" width="14" height="3" rx="1.2" fill="#00695c"/>
-          <line x1="39" y1="41" x2="39" y2="46" stroke="#00897b" stroke-width="3"/>
-          <line x1="47" y1="41" x2="47" y2="46" stroke="#00897b" stroke-width="3"/>
-          <circle cx="39" cy="45.5" r="1.4" fill="#f39c12" stroke="none"/>
-          <circle cx="47" cy="45.5" r="1.4" fill="#f39c12" stroke="none"/>
+        <g stroke="#17100b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M37 20 C34 31 34 43 37 51 h15 c3 -8 3 -20 0 -31 Z" fill="#4a2a16"/>
+          <path d="M14 43 L7 50 M50 43 L57 50" stroke="#f6c39a" stroke-width="5"/>
+          <circle cx="6" cy="51" r="3.8" fill="#f6c39a"/>
+          <circle cx="58" cy="51" r="3.8" fill="#f6c39a"/>
+          <circle cx="32" cy="48" r="3.8" fill="#f6c39a"/>
+          <path d="M17 53 l-3 6 M25 53 l3 6 M40 53 l-3 6 M48 53 l3 6" stroke="#f6c39a" stroke-width="4.5"/>
+          <ellipse cx="13" cy="60" rx="4.5" ry="2.5" fill="#ef3b36"/>
+          <ellipse cx="29" cy="60" rx="4.5" ry="2.5" fill="#ef3b36"/>
+          <ellipse cx="36" cy="60" rx="4.5" ry="2.5" fill="#7a4a21"/>
+          <ellipse cx="52" cy="60" rx="4.5" ry="2.5" fill="#7a4a21"/>
+          <rect x="12" y="38" width="18" height="16" rx="3" fill="#19c37d"/>
+          <rect x="35" y="38" width="18" height="16" rx="3" fill="#19c37d"/>
+          <rect x="10" y="15" width="22" height="23" rx="10" fill="#f6c39a"/>
+          <path d="M10 25 C11 15 17 12 21 12 C26 12 31 16 32 25 Z" fill="#19c37d"/>
+          <rect x="34" y="15" width="22" height="23" rx="10" fill="#f6c39a"/>
+          <path d="M34 25 C35 15 41 12 45 12 C50 12 55 16 56 25 C51 20 39 20 34 25 Z" fill="#4a2a16"/>
+          <circle cx="17" cy="27" r="1.5" fill="#17100b" stroke="none"/>
+          <circle cx="25" cy="27" r="1.5" fill="#17100b" stroke="none"/>
+          <circle cx="41" cy="27" r="1.5" fill="#17100b" stroke="none"/>
+          <circle cx="49" cy="27" r="1.5" fill="#17100b" stroke="none"/>
+          <ellipse cx="14" cy="31" rx="2" ry="1.4" fill="#f49b8a" stroke="none"/>
+          <ellipse cx="52" cy="31" rx="2" ry="1.4" fill="#f49b8a" stroke="none"/>
+          <path d="M18 32 Q21 35 24 32 M42 32 Q45 35 48 32" fill="none" stroke-width="1.8"/>
+        </g>
+      </svg>`;
+    case 'ttolttoli':
+      // 똘똘이: 큰 동그란 안경 + 파란 옷 + 새총 + 허리 주머니 + 빨간 신발
+      return `<svg viewBox="0 0 64 64">
+        <g stroke="#17100b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M51 50 V34 M51 36 L44 25 M51 36 L58 25" fill="none" stroke="#8a5425" stroke-width="4"/>
+          <path d="M24 53 v5 M39 53 v5" stroke="#245b86" stroke-width="6"/>
+          <ellipse cx="23" cy="60" rx="5.5" ry="2.8" fill="#ef3b36"/>
+          <ellipse cx="40" cy="60" rx="5.5" ry="2.8" fill="#ef3b36"/>
+          <rect x="19" y="35" width="26" height="19" rx="5" fill="#1769c2"/>
+          <path d="M19 47 L45 42" stroke="#7a4a21" stroke-width="3.5"/>
+          <path d="M15 48 q-4 9 3 11 q8 1 8 -6 q0 -6 -5 -7 q-4 -1 -6 2 Z" fill="#d9bd8f"/>
+          <path d="M18 46 q3 -3 6 0" fill="none" stroke-width="2"/>
+          <path d="M20 40 L13 47 M44 40 L51 46" stroke="#f6c39a" stroke-width="5.5"/>
+          <circle cx="12" cy="48" r="4" fill="#f6c39a"/>
+          <circle cx="51" cy="47" r="4.2" fill="#f6c39a"/>
+          <rect x="18" y="8" width="28" height="27" rx="12" fill="#f6c39a"/>
+          <path d="M18 20 C19 9 27 6 32 6 C38 6 45 10 46 20 C41 15 23 15 18 20 Z" fill="#4a2a16"/>
+          <circle cx="26.5" cy="24" r="6" fill="#fff" stroke-width="2.8"/>
+          <circle cx="38.5" cy="24" r="6" fill="#fff" stroke-width="2.8"/>
+          <circle cx="26.5" cy="24" r="2" fill="#17100b" stroke="none"/>
+          <circle cx="38.5" cy="24" r="2" fill="#17100b" stroke="none"/>
+          <ellipse cx="21" cy="30" rx="2.2" ry="1.5" fill="#f49b8a" stroke="none"/>
+          <ellipse cx="43" cy="30" rx="2.2" ry="1.5" fill="#f49b8a" stroke="none"/>
+          <path d="M29 31 Q32.5 34 36 31" fill="none" stroke-width="2"/>
         </g>
       </svg>`;
     case 'marble':
+      // 구슬: 파란 머리띠 + 긴 검은 머리 + 초록 원피스 + 파란 구슬·주머니 + 웅크린 자세
       return `<svg viewBox="0 0 64 64">
-        <g stroke="#231409" stroke-width="2.1" stroke-linejoin="round">
-          <rect x="24" y="41" width="19" height="15" rx="4" fill="#16a085"/>
-          <path d="M23 24 C20 33, 20 41, 23 47 L27 47 C25 39, 25 31, 26 25 Z" fill="#2b1a0e"/>
-          <path d="M45 24 C48 33, 48 41, 45 47 L41 47 C43 39, 43 31, 42 25 Z" fill="#2b1a0e"/>
-          <circle cx="34" cy="27" r="11" fill="#f3c69f"/>
-          <path d="M23 24 C25 14, 45 14, 46 24 Z" fill="#2980b9"/>
-          <path d="M24 19 l-6 -3 l1 7 Z M44 19 l6 -3 l-1 7 Z" fill="#e74c3c"/>
-          <circle cx="30" cy="28" r="1.4" fill="#111" stroke="none"/>
-          <circle cx="38" cy="28" r="1.4" fill="#111" stroke="none"/>
-          <ellipse cx="26" cy="31" rx="2.2" ry="1.3" fill="rgba(255,110,110,0.5)" stroke="none"/>
-          <ellipse cx="42" cy="31" rx="2.2" ry="1.3" fill="rgba(255,110,110,0.5)" stroke="none"/>
-          <circle cx="17" cy="35" r="10" fill="#4fc3f7" stroke="#0b3c5d" stroke-width="2.3"/>
-          <path d="M13 31 Q18 35 15 41" fill="none" stroke="#fff" stroke-width="2.2"/>
-          <circle cx="14" cy="31" r="2.2" fill="#fff" stroke="none"/>
+        <g stroke="#17100b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 18 C19 31 19 45 23 55 h18 c4 -10 4 -24 0 -37 Z" fill="#2b1a12"/>
+          <path d="M28 52 L19 58 M40 52 L48 58" stroke="#f6c39a" stroke-width="6"/>
+          <ellipse cx="17" cy="60" rx="6" ry="2.8" fill="#7a4a21"/>
+          <ellipse cx="51" cy="60" rx="5" ry="2.8" fill="#7a4a21"/>
+          <path d="M24 35 h17 l6 19 H20 Z" fill="#0aa37e"/>
+          <path d="M24 37 L45 51" stroke="#067a5e" stroke-width="4"/>
+          <path d="M25 40 L16 45 M42 40 L50 47" stroke="#f6c39a" stroke-width="5.5"/>
+          <circle cx="13" cy="43" r="7" fill="#35b6f2"/>
+          <path d="M10 39 q4 3 2 8" stroke="#fff" stroke-width="2" fill="none"/>
+          <path d="M48 48 q-3 8 4 10 q8 1 8 -5 q0 -6 -5 -7 q-5 -1 -7 2 Z" fill="#efe3cf"/>
+          <circle cx="51" cy="48" r="4" fill="#f6c39a"/>
+          <rect x="20" y="9" width="25" height="25" rx="11" fill="#f6c39a"/>
+          <path d="M20 20 C21 10 27 7 32.5 7 C38 7 44 11 45 20 Z" fill="#1597d6"/>
+          <circle cx="27.5" cy="23" r="1.7" fill="#17100b" stroke="none"/>
+          <circle cx="37.5" cy="23" r="1.7" fill="#17100b" stroke="none"/>
+          <ellipse cx="24" cy="27" rx="2.4" ry="1.6" fill="#f49b8a" stroke="none"/>
+          <ellipse cx="41" cy="27" rx="2.4" ry="1.6" fill="#f49b8a" stroke="none"/>
+          <path d="M29 28 Q32.5 31 36 28" fill="none" stroke-width="2"/>
         </g>
       </svg>`;
     case 'dustlog':
@@ -359,6 +373,44 @@ window.getCardSVG = function (cardId) {
         </g>
       </svg>`;
   }
+};
+
+// 캐릭터 원본 이미지(캐릭터 시트에서 그대로 크롭한 PNG) — 카드·인게임 공통 사용
+// 이미지 데이터는 char-art-data.js의 base64 data URI에서 가져옴 (index.html에서 먼저 로드)
+const CHAR_ART_DATA = window.CHAR_ART_DATA || {};
+window.CHAR_ART = {
+  cheonha: CHAR_ART_DATA.cheonha,
+  dolsoe: CHAR_ART_DATA.dolsoe,
+  nalssen: CHAR_ART_DATA.nalssen,
+  twins: CHAR_ART_DATA.twins,
+  ttolttoli: CHAR_ART_DATA.ttolttoli,
+  marble: CHAR_ART_DATA.marble
+};
+const CHAR_IMG_SRC = {
+  ...window.CHAR_ART,
+  'twins-boy': CHAR_ART_DATA['twins-boy'],
+  'twins-girl': CHAR_ART_DATA['twins-girl']
+};
+const CHAR_IMG = {};
+for (const [key, src] of Object.entries(CHAR_IMG_SRC)) {
+  if (!src) continue;
+  const img = new Image();
+  img.src = src;
+  CHAR_IMG[key] = img;
+}
+// 로딩 완료된 캐릭터 이미지만 반환 (실패/미로딩이면 null → 기존 그리기 폴백)
+window.getCharImg = function (cardId, twinIdx) {
+  const key = cardId === 'twins' ? (twinIdx === 1 ? 'twins-girl' : 'twins-boy') : cardId;
+  const img = CHAR_IMG[key];
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
+};
+
+// 카드 그림: 캐릭터는 원본 크롭 PNG 그대로, 로딩 실패 시 SVG 폴백이 드러남
+window.getCardSVG = function (cardId) {
+  const src = window.CHAR_ART[cardId];
+  if (!src) return getCardSVGFallback(cardId);
+  const name = (window.CARD_BY_ID[cardId] || {}).name || '';
+  return `<span class="char-art-wrap"><img class="char-art-img" src="${src}" alt="${name}" draggable="false" onload="this.nextElementSibling.style.display='none'" onerror="this.remove()">${getCardSVGFallback(cardId)}</span>`;
 };
 
 // ─────────────────────────────────────────────────────────────
@@ -983,7 +1035,16 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.restore();
   }
 
-  // Character-specific illustrated body
+  // 원본 크롭 PNG가 로딩됐으면 그대로 그린다 (통통 튐·기울임은 위 변환, 깽깽이는 폴짝+기울임)
+  const charImg = window.getCharImg(u.cardId, u.twinIdx);
+  if (charImg) {
+    const ih = 43;
+    const iw = (ih * charImg.naturalWidth) / charImg.naturalHeight;
+    const lunge = atkSwing * 3;
+    ctx.drawImage(charImg, -iw / 2 + lunge * 0.4, 14 - ih - lunge * 0.2, iw, ih);
+    // 팀 구분은 발밑 링·이름표 색으로 유지 (이미지 머리 위 머리띠는 생략)
+  } else {
+  // Character-specific illustrated body (이미지 폴백)
   ctx.lineWidth = 2.2;
   ctx.strokeStyle = '#1d1108';
   ctx.lineJoin = 'round';
@@ -1024,452 +1085,375 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
   let headY = -11;
   let headR = 9.5;
 
-  if (u.cardId === 'nalssen' || u.cardId === 'twins') {
-    // 가위 계열: 날쌘·쌍둥이 소녀는 양갈래 머리+멜빵치마, 쌍둥이 소년은 초록모자
-    const isGirl = u.cardId === 'nalssen' || u.twinIdx === 1;
-    if (isGirl) {
-      const hairWave = Math.sin(timeSec * 11 + u.animSeed) * 1.6;
-      ctx.fillStyle = '#2b1a0e';
-      ctx.beginPath();
-      // 양갈래 댕기머리 (날쌘·쌍둥이 소녀 공통)
-      ctx.ellipse(-10, -4 + hairWave * 0.5, 3.2, 7.5, 0.18, 0, Math.PI * 2);
-      ctx.ellipse(10, -4 - hairWave * 0.5, 3.2, 7.5, -0.18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // 빨간 댕기 리본 양쪽
-      ctx.fillStyle = '#e74c3c';
-      ctx.beginPath();
-      ctx.moveTo(-9, -12);
-      ctx.lineTo(-14, -15);
-      ctx.lineTo(-13, -9);
-      ctx.closePath();
-      ctx.moveTo(9, -12);
-      ctx.lineTo(14, -15);
-      ctx.lineTo(13, -9);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-    // Sneakers & Legs (깽깽이는 한 발)
-    drawFeet('#ffffff', 4.2, 2.7, 5, 11, 0.5);
-
-    if (isGirl) {
-      // 멜빵치마: 날쌘 노랑 상의+파랑 치마 / 쌍둥이 소녀 주황 상의+청록 치마 (멜빵바지 팀색 치마와 구분)
-      const topColor = u.cardId === 'nalssen' ? '#ffd54f' : '#ffb74d';
-      const skirtColor = u.cardId === 'nalssen' ? '#3f51b5' : '#00897b';
-      const skirtDark = u.cardId === 'nalssen' ? '#283593' : '#00695c';
-      ctx.fillStyle = topColor;
-      ctx.beginPath();
-      ctx.roundRect(-9.5, -4.5, 19, 8, 4.5);
-      ctx.fill();
-      ctx.stroke();
-      // 아래로 퍼지는 치마
-      ctx.fillStyle = skirtColor;
-      ctx.beginPath();
-      ctx.moveTo(-8, 1);
-      ctx.lineTo(8, 1);
-      ctx.lineTo(12.5, 11.5);
-      ctx.lineTo(-12.5, 11.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // 치마 주름 + 허리띠
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(-4, 2.5);
-      ctx.lineTo(-6, 10.5);
-      ctx.moveTo(0, 2.5);
-      ctx.lineTo(0, 11);
-      ctx.moveTo(4, 2.5);
-      ctx.lineTo(6, 10.5);
-      ctx.stroke();
-      ctx.fillStyle = skirtDark;
-      ctx.fillRect(-8, 1, 16, 2.4);
-      // 멜빵 어깨끈 + 단추
-      ctx.strokeStyle = skirtColor;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.moveTo(-5.5, -4);
-      ctx.lineTo(-5.5, 1.5);
-      ctx.moveTo(5.5, -4);
-      ctx.lineTo(5.5, 1.5);
-      ctx.stroke();
-      ctx.fillStyle = '#f39c12';
-      ctx.beginPath();
-      ctx.arc(-5.5, 1.8, 1.6, 0, Math.PI * 2);
-      ctx.arc(5.5, 1.8, 1.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#1d1108';
-      ctx.lineWidth = 2.2;
-    } else {
-      // 쌍둥이 소년: 노랑 재킷 + 팀색 멜빵바지
-      ctx.fillStyle = '#ffd54f';
-      ctx.beginPath();
-      ctx.roundRect(-9.5, -4.5, 19, 12.5, 4.5);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = ally ? '#2e7d32' : '#c0392b';
-      ctx.beginPath();
-      ctx.roundRect(-7.2, 0, 14.4, 10, 3);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // Swinging arms
-    ctx.fillStyle = '#f5cba7';
+  // 이미지 캐릭터 공통 얼굴: 동글 얼굴·볼터치·미소 (공격 시 입 벌림)
+  const drawFace = (cy, r, skin = '#f6c39a') => {
+    ctx.fillStyle = skin;
     ctx.beginPath();
-    ctx.arc(-10.5, 2 - legSwing * 0.45, 3.4, 0, Math.PI * 2);
-    ctx.arc(10.5 + atkSwing * 7, 2 + legSwing * 0.45 - atkSwing * 5, 3.8 + atkSwing * 1.2, 0, Math.PI * 2);
+    ctx.arc(0, cy, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-
-    // Head
-    ctx.fillStyle = '#f5cba7';
+    ctx.fillStyle = 'rgba(244, 155, 138, 0.75)';
     ctx.beginPath();
-    ctx.arc(0, -11, 9.6, 0, Math.PI * 2);
+    ctx.ellipse(-r * 0.58, cy + r * 0.28, r * 0.2, r * 0.14, 0, 0, Math.PI * 2);
+    ctx.ellipse(r * 0.58, cy + r * 0.28, r * 0.2, r * 0.14, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
-
-    if (isGirl) {
-      // 양갈래 머리 윗부분 (모자 없이 댕기가 보이게)
-      ctx.fillStyle = '#2b1a0e';
-      ctx.beginPath();
-      ctx.arc(0, -13, 9.9, Math.PI, 0);
-      ctx.quadraticCurveTo(0, -16.5, -9.9, -13);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      // 쌍둥이 소년 초록 모자
-      ctx.fillStyle = '#1e824c';
-      ctx.beginPath();
-      ctx.arc(0, -13, 9.9, Math.PI, 0);
-      ctx.lineTo(13.5, -11);
-      ctx.lineTo(-10, -13);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // Rosy cheeks, eyes & shouting mouth
-    ctx.fillStyle = 'rgba(255, 110, 110, 0.42)';
+    ctx.fillStyle = '#17100b';
     ctx.beginPath();
-    ctx.ellipse(-5.5, -8.5, 2, 1.2, 0, 0, Math.PI * 2);
-    ctx.ellipse(5.5, -8.5, 2, 1.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#1a0f07';
-    ctx.beginPath();
-    ctx.arc(-3.2, -10, 1.5, 0, Math.PI * 2);
-    ctx.arc(3.5, -10, 1.5, 0, Math.PI * 2);
+    ctx.arc(-r * 0.34, cy + r * 0.05, Math.max(1.25, r * 0.14), 0, Math.PI * 2);
+    ctx.arc(r * 0.34, cy + r * 0.05, Math.max(1.25, r * 0.14), 0, Math.PI * 2);
     ctx.fill();
     if (atkSwing > 0.15) {
-      ctx.fillStyle = '#b71c1c';
-      ctx.beginPath();
-      ctx.arc(0.2, -6.5, 2.3, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.arc(0.2, -7.2, 2.2, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-    }
-  } else if (u.cardId === 'cheonha' || u.cardId === 'dolsoe') {
-    const isDolsoe = u.cardId === 'dolsoe';
-    headY = -13;
-    headR = 10.4;
-    // Bare muscular feet (깽깽이는 한 발)
-    drawFeet('#e5a97c', 4.9, 3.1, 7, 12, 0.35);
-
-    // 장사(남): 넓은 어깨 도복 / 멜빵바지(여): 앞으로 숙인 멜빵 돌격 자세 + 먼지 꼬리
-    if (isDolsoe && speedMag > 0.005) {
-      ctx.fillStyle = 'rgba(213, 190, 151, 0.75)';
-      ctx.beginPath();
-      ctx.arc(-15, 11, 4.6, 0, Math.PI * 2);
-      ctx.arc(-20, 12.5, 3.4, 0, Math.PI * 2);
-      ctx.arc(15, 12, 3.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = isDolsoe ? '#c94f7c' : '#fbfaf5'; // 멜빵바지 분홍 저고리풍 상의
-    ctx.beginPath();
-    if (isDolsoe) {
-      ctx.moveTo(-12.5, 11.5);
-      ctx.lineTo(-9, -5);
-      ctx.lineTo(13, -7.5);
-      ctx.lineTo(14.5, 11.5);
-      ctx.closePath();
-    } else {
-      ctx.roundRect(-16.5, -6, 33, 17.5, 7);
-    }
-    ctx.fill();
-    ctx.stroke();
-
-    if (!isDolsoe) {
-      // 장사 씨름 도복: 도복 깃 + 굵은 허리띠
-      ctx.beginPath();
-      ctx.moveTo(-7, -6);
-      ctx.lineTo(0, 3.5);
-      ctx.lineTo(7, -6);
-      ctx.strokeStyle = '#1c1209';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.fillStyle = ally ? '#388e3c' : '#c0392b';
-      ctx.fillRect(-15.5, 5, 31, 4.6);
-      ctx.strokeRect(-15.5, 5, 31, 4.6);
-    } else {
-      // 멜빵바지: 멜빵치마 (어깨끈 + 넓게 퍼지는 치마, 물결 밑단이라 바지로 안 보임)
-      ctx.fillStyle = ally ? '#2e7d32' : '#7f1d1d';
-      ctx.beginPath();
-      ctx.moveTo(-10.5, 0);
-      ctx.lineTo(11.5, 0);
-      ctx.lineTo(17.5, 11);
-      ctx.quadraticCurveTo(13, 14.5, 8.5, 11.8);
-      ctx.quadraticCurveTo(4.5, 14.5, 0.5, 11.8);
-      ctx.quadraticCurveTo(-3.5, 14.5, -7.5, 11.8);
-      ctx.quadraticCurveTo(-12, 14.5, -16.5, 11);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // 치마 주름(부채꼴) + 밑단 흰 테두리 + 허리띠
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-5, 1.5);
-      ctx.lineTo(-10, 10.5);
-      ctx.moveTo(0.5, 1.5);
-      ctx.lineTo(0.5, 11);
-      ctx.moveTo(6, 1.5);
-      ctx.lineTo(11, 10.5);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-16, 10.6);
-      ctx.quadraticCurveTo(-12, 13.8, -7.5, 11.2);
-      ctx.quadraticCurveTo(-3.5, 13.8, 0.5, 11.2);
-      ctx.quadraticCurveTo(4.5, 13.8, 8.5, 11.2);
-      ctx.quadraticCurveTo(13, 13.8, 17, 10.6);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.fillRect(-10.5, 0, 22, 2.6);
-      // 멜빵 어깨끈 + 단추
-      ctx.strokeStyle = ally ? '#2e7d32' : '#7f1d1d';
-      ctx.lineWidth = 3.4;
-      ctx.beginPath();
-      ctx.moveTo(-8, -5.5);
-      ctx.lineTo(-8, 1);
-      ctx.moveTo(9.5, -7);
-      ctx.lineTo(9.5, 1);
-      ctx.stroke();
-      ctx.fillStyle = '#f39c12';
-      ctx.beginPath();
-      ctx.arc(-8, 1.3, 1.7, 0, Math.PI * 2);
-      ctx.arc(9.5, 1.3, 1.7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#1d1108';
-      ctx.lineWidth = 2.2;
-    }
-
-    // Giant Punching Fist!
-    const punchExtend = atkSwing * 12;
-    ctx.fillStyle = '#e5a97c';
-    ctx.strokeStyle = '#1d1108';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(-14.5, 2, 4.9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.beginPath();
-    // 장사는 더 큰 손바닥, 멜빵바지는 앞으로 뻗는 주먹
-    ctx.arc(14.5 + punchExtend * 0.45, 1 - punchExtend * 0.72, (isDolsoe ? 5.4 : 7) + atkSwing * 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // 멜빵바지 긴 머리 (얼굴 양옆으로 흘러내림)
-    if (isDolsoe) {
-      const hairWave2 = Math.sin(timeSec * 12 + u.animSeed) * 1.5;
-      ctx.fillStyle = '#2b1a0e';
-      ctx.beginPath();
-      ctx.ellipse(-10.5, -5 + hairWave2 * 0.4, 3.6, 9, 0.14, 0, Math.PI * 2);
-      ctx.ellipse(10.5, -5 - hairWave2 * 0.4, 3.6, 9, -0.14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // Head
-    ctx.fillStyle = isDolsoe ? '#f0bc8c' : '#e5a97c';
-    ctx.beginPath();
-    ctx.arc(0, -13, 10.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Hair: 장사 상투+수염 / 멜빵바지 댕기+머리띠 꼬리
-    ctx.fillStyle = '#1e140b';
-    ctx.beginPath();
-    ctx.arc(0, -15, 10.4, Math.PI * 1.05, -0.05);
-    ctx.fill();
-    if (!isDolsoe) {
-      ctx.beginPath();
-      ctx.arc(0, -25.5, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#2b1a0e';
-      ctx.beginPath();
-      ctx.arc(0, -6.5, 7.6, 0.12 * Math.PI, 0.88 * Math.PI);
-      ctx.quadraticCurveTo(0, -0.5, -7.2, -8.5);
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      const tailWave = Math.sin(timeSec * 13 + u.animSeed) * 2.2;
-      ctx.fillStyle = ally ? '#76ff03' : '#ff1744';
-      ctx.beginPath();
-      ctx.moveTo(-9.5, -16);
-      ctx.quadraticCurveTo(-17, -13 + tailWave, -19, -6 + tailWave);
-      ctx.lineTo(-13.5, -7.5);
-      ctx.quadraticCurveTo(-12, -12, -8.5, -12.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(9.5, -16);
-      ctx.quadraticCurveTo(16, -18 - tailWave, 19, -13 - tailWave);
-      ctx.lineTo(13.5, -11);
-      ctx.quadraticCurveTo(11.5, -14, 8.5, -12.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // 빨간 댕기 리본 + 볼터치
-      ctx.fillStyle = '#e74c3c';
-      ctx.beginPath();
-      ctx.moveTo(8, -20);
-      ctx.lineTo(14.5, -23.5);
-      ctx.lineTo(13.5, -16.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255, 110, 110, 0.45)';
-      ctx.beginPath();
-      ctx.ellipse(-6.8, -9, 2.2, 1.3, 0, 0, Math.PI * 2);
-      ctx.ellipse(6.8, -9, 2.2, 1.3, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Fierce eyebrows, eyes & battle shout mouth
-    ctx.strokeStyle = '#140b04';
-    ctx.lineWidth = 2.3;
-    ctx.beginPath();
-    ctx.moveTo(-6.2, -15);
-    ctx.lineTo(-2, -13.3);
-    ctx.moveTo(6.2, -15);
-    ctx.lineTo(2, -13.3);
-    ctx.stroke();
-    ctx.fillStyle = '#140b04';
-    ctx.beginPath();
-    ctx.arc(-3.5, -11.8, 1.6, 0, Math.PI * 2);
-    ctx.arc(3.5, -11.8, 1.6, 0, Math.PI * 2);
-    ctx.fill();
-    if (atkSwing > 0.12) {
       ctx.fillStyle = '#9b1c1c';
       ctx.beginPath();
-      ctx.ellipse(0, -7.8, 3.2, 2.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, cy + r * 0.48, r * 0.24, r * 0.18, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
-    }
-  } else {
-    // 보 계열: 똘똘(안경 소년) & 구슬(양갈래 댕기 소녀)
-    const isMarble = u.cardId === 'marble';
-    if (isMarble) {
-      const hairWave3 = Math.sin(timeSec * 11 + u.animSeed) * 1.5;
-      ctx.fillStyle = '#2b1a0e';
-      ctx.beginPath();
-      ctx.ellipse(-10, -4 + hairWave3 * 0.5, 3.2, 7.5, 0.18, 0, Math.PI * 2);
-      ctx.ellipse(10, -4 - hairWave3 * 0.5, 3.2, 7.5, -0.18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#e74c3c';
-      ctx.beginPath();
-      ctx.moveTo(-9, -12);
-      ctx.lineTo(-14, -15);
-      ctx.lineTo(-13, -9);
-      ctx.closePath();
-      ctx.moveTo(9, -12);
-      ctx.lineTo(14, -15);
-      ctx.lineTo(13, -9);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-    drawFeet('#34495e', 3.9, 2.6, 4.5, 11, 0.4);
-
-    // Sweater / Vest
-    ctx.fillStyle = isMarble ? '#16a085' : ally ? '#2e7d32' : '#b33939';
-    ctx.beginPath();
-    ctx.roundRect(-9.5, -4, 19, 13, 4);
-    ctx.fill();
-    ctx.stroke();
-
-    // Head
-    ctx.fillStyle = '#f5cba7';
-    ctx.beginPath();
-    ctx.arc(0, -11, 9.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Hair / Cap
-    ctx.fillStyle = isMarble ? '#2980b9' : '#3b2313';
-    ctx.beginPath();
-    ctx.arc(0, -13.5, 9.8, Math.PI, 0);
-    ctx.fill();
-    ctx.stroke();
-
-    if (!isMarble) {
-      // Round Glasses + bright eyes!
-      ctx.fillStyle = 'rgba(255,255,255,0.68)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(-3.6, -10.4, 3.4, 0, Math.PI * 2);
-      ctx.arc(3.6, -10.4, 3.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#140b04';
-      ctx.beginPath();
-      ctx.arc(-3.6, -10.4, 1.2, 0, Math.PI * 2);
-      ctx.arc(3.6, -10.4, 1.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Wooden Y-Slingshot
-      ctx.strokeStyle = '#8c5425';
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.moveTo(11, 5);
-      ctx.lineTo(11, -1 - atkSwing * 2);
-      ctx.lineTo(8, -6 - atkSwing * 2);
-      ctx.moveTo(11, -1 - atkSwing * 2);
-      ctx.lineTo(14, -6 - atkSwing * 2);
       ctx.stroke();
     } else {
-      ctx.fillStyle = '#140b04';
+      ctx.strokeStyle = '#17100b';
+      ctx.lineWidth = 1.9;
       ctx.beginPath();
-      ctx.arc(-3.2, -10, 1.5, 0, Math.PI * 2);
-      ctx.arc(3.2, -10, 1.5, 0, Math.PI * 2);
+      ctx.arc(0, cy + r * 0.34, r * 0.34, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+      ctx.lineWidth = 2.2;
+    }
+  };
+  const drawHands = (lx, ly, rx, ry, r = 3.8) => {
+    ctx.fillStyle = '#f6c39a';
+    ctx.strokeStyle = '#17100b';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(lx, ly, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rx, ry, r + atkSwing * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  };
+
+  if (u.cardId === 'cheonha') {
+    // 천하장사: 빨간 체육복 상하·흰 줄무늬·빨간 신발, 통통한 몸
+    headY = -12;
+    headR = 10.2;
+    drawFeet('#e62117', 5, 3, 6.5, 12, 0.35);
+    ctx.fillStyle = '#e62117';
+    ctx.beginPath();
+    ctx.roundRect(-10, 5, 8, 8, 2.5);
+    ctx.roundRect(2, 5, 8, 8, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-6, 6); ctx.lineTo(-6, 12);
+    ctx.moveTo(6, 6); ctx.lineTo(6, 12);
+    ctx.stroke();
+    ctx.strokeStyle = '#17100b';
+    ctx.lineWidth = 2.2;
+    ctx.fillStyle = '#e62117';
+    ctx.beginPath();
+    ctx.roundRect(-14, -5, 28, 15, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-13, 3); ctx.lineTo(13, 3);
+    ctx.moveTo(-13, 6.5); ctx.lineTo(13, 6.5);
+    ctx.moveTo(-12, -3); ctx.lineTo(-6, 1);
+    ctx.moveTo(12, -3); ctx.lineTo(6, 1);
+    ctx.stroke();
+    ctx.strokeStyle = '#17100b';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(0, -4); ctx.lineTo(0, 9);
+    ctx.stroke();
+    ctx.lineWidth = 2.2;
+    drawHands(-15, 4 - legSwing * 0.3, 15 + atkSwing * 7, 4 + legSwing * 0.3 - atkSwing * 5, 4.6);
+    drawFace(-12, 10.2);
+    ctx.fillStyle = '#17100b';
+    ctx.beginPath();
+    ctx.arc(0, -14.5, 10.2, Math.PI, 0);
+    ctx.quadraticCurveTo(0, -17.5, -10.2, -14.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (u.cardId === 'dolsoe') {
+    // 멜빵치마: 갈색 포니테일·흰 머리끈 + 데님 멜빵치마·금 단추 + 빨간 신발
+    headY = -12;
+    headR = 9.8;
+    if (speedMag > 0.005) {
+      ctx.fillStyle = 'rgba(213, 190, 151, 0.75)';
+      ctx.beginPath();
+      ctx.arc(-14, 11.5, 4, 0, Math.PI * 2);
+      ctx.arc(14, 12, 3.4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255, 110, 110, 0.45)';
+    }
+    drawFeet('#ef3b36', 4.6, 2.8, 5.5, 12, 0.4);
+    const ponyWave = Math.sin(timeSec * 12 + u.animSeed) * 1.8;
+    ctx.fillStyle = '#4a2a16';
+    ctx.beginPath();
+    ctx.moveTo(5, -20);
+    ctx.quadraticCurveTo(14, -25 + ponyWave, 17, -17 + ponyWave);
+    ctx.quadraticCurveTo(12, -14, 8, -16);
+    ctx.quadraticCurveTo(12, -19, 7, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#245b86';
+    ctx.beginPath();
+    ctx.moveTo(-8, -1);
+    ctx.lineTo(8, -1);
+    ctx.lineTo(13, 11.5);
+    ctx.lineTo(-13, 11.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#7db3d9';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-4, 1); ctx.lineTo(-7, 10.5);
+    ctx.moveTo(0, 1); ctx.lineTo(0, 11);
+    ctx.moveTo(4, 1); ctx.lineTo(7, 10.5);
+    ctx.stroke();
+    ctx.fillStyle = '#1d4a70';
+    ctx.fillRect(-8.5, -1.5, 17, 3);
+    ctx.strokeStyle = '#245b86';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(-5.5, -5); ctx.lineTo(-5.5, 0);
+    ctx.moveTo(5.5, -5); ctx.lineTo(5.5, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#f2b705';
+    ctx.beginPath();
+    ctx.arc(-5.5, 0.2, 1.6, 0, Math.PI * 2);
+    ctx.arc(5.5, 0.2, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#17100b';
+    ctx.lineWidth = 2.2;
+    drawHands(-12, 4 - legSwing * 0.35, 12 + atkSwing * 7, 4 + legSwing * 0.35 - atkSwing * 5, 4.2);
+    drawFace(-12, 9.8);
+    ctx.fillStyle = '#4a2a16';
+    ctx.beginPath();
+    ctx.arc(0, -14.5, 9.8, Math.PI, 0);
+    ctx.quadraticCurveTo(0, -17.2, -9.8, -14.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(3.5, -20.5);
+    ctx.quadraticCurveTo(6, -22, 8.5, -20.5);
+    ctx.stroke();
+    ctx.strokeStyle = '#17100b';
+    ctx.lineWidth = 2.2;
+  } else if (u.cardId === 'nalssen') {
+    // 날쌘: 긴 갈색 머리 휘날림 + 파란 원피스 + 달리는 자세·바람
+    headY = -12;
+    headR = 9.4;
+    const hairWave = Math.sin(timeSec * 13 + u.animSeed) * 1.8;
+    ctx.fillStyle = '#4a2a16';
+    ctx.beginPath();
+    ctx.moveTo(2, -20);
+    ctx.quadraticCurveTo(-12, -23 + hairWave, -17, -14 + hairWave);
+    ctx.lineTo(-11, -12);
+    ctx.lineTo(-16, -6 + hairWave);
+    ctx.lineTo(-8, -7);
+    ctx.quadraticCurveTo(-11, -1, -5, 0);
+    ctx.lineTo(3, -5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    if (speedMag > 0.005) {
+      ctx.strokeStyle = 'rgba(23,16,11,0.65)';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.ellipse(-6, -7.5, 2, 1.2, 0, 0, Math.PI * 2);
-      ctx.ellipse(6, -7.5, 2, 1.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Glowing Glass Marble in hand
-      ctx.fillStyle = '#4fc3f7';
+      ctx.moveTo(-19, 4); ctx.quadraticCurveTo(-13, 1, -8, 4);
+      ctx.moveTo(-18, 9); ctx.quadraticCurveTo(-13, 6, -9, 9);
+      ctx.stroke();
+      ctx.strokeStyle = '#17100b';
+      ctx.lineWidth = 2.2;
+    }
+    drawFeet('#7a4a21', 4.4, 2.7, 5.5, 11.5, 0.65);
+    ctx.fillStyle = '#2f6df6';
+    ctx.beginPath();
+    ctx.moveTo(-7.5, -4);
+    ctx.lineTo(8.5, -4);
+    ctx.lineTo(11, 11);
+    ctx.lineTo(-9, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawHands(-11, 3 + legSwing * 0.5, 12 + atkSwing * 7, 1 - legSwing * 0.5 - atkSwing * 5, 3.8);
+    drawFace(-12, 9.4);
+    ctx.fillStyle = '#4a2a16';
+    ctx.beginPath();
+    ctx.arc(0, -14.2, 9.4, Math.PI, 0);
+    ctx.quadraticCurveTo(0, -16.8, -9.4, -14.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (u.cardId === 'twins') {
+    // 쌍둥이: 소년 초록 모자 / 소녀 긴 갈색 머리, 둘 다 초록 티
+    const isGirl = u.twinIdx === 1;
+    headY = -11.5;
+    headR = 9.2;
+    if (isGirl) {
+      const hairWave = Math.sin(timeSec * 11 + u.animSeed) * 1.3;
+      ctx.fillStyle = '#4a2a16';
       ctx.beginPath();
-      ctx.arc(12, -1 - atkSwing * 6, 4.8 + atkSwing * 1.2, 0, Math.PI * 2);
+      ctx.ellipse(-8.5, -3 + hairWave * 0.4, 3.4, 8, 0.1, 0, Math.PI * 2);
+      ctx.ellipse(8.5, -3 - hairWave * 0.4, 3.4, 8, -0.1, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
+    drawFeet(isGirl ? '#7a4a21' : '#ef3b36', 4.2, 2.6, 5, 11.5, 0.55);
+    ctx.fillStyle = '#19c37d';
+    ctx.beginPath();
+    ctx.roundRect(-9, -4, 18, 14, 3.5);
+    ctx.fill();
+    ctx.stroke();
+    drawHands(-11, 4 - legSwing * 0.45, 11 + atkSwing * 7, 4 + legSwing * 0.45 - atkSwing * 5, 3.7);
+    drawFace(-11.5, 9.2);
+    ctx.fillStyle = isGirl ? '#4a2a16' : '#19c37d';
+    ctx.beginPath();
+    ctx.arc(0, -13.8, 9.2, Math.PI, 0);
+    ctx.quadraticCurveTo(0, -16.2, -9.2, -13.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (u.cardId === 'ttolttoli') {
+    // 똘똘이: 큰 동그란 안경 + 파란 옷 + 새총 + 허리 주머니 + 빨간 신발
+    headY = -12;
+    headR = 9.8;
+    drawFeet('#ef3b36', 4.5, 2.7, 5.5, 12, 0.4);
+    ctx.fillStyle = '#1769c2';
+    ctx.beginPath();
+    ctx.roundRect(-9.5, -4, 19, 15, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#7a4a21';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-9, 7); ctx.lineTo(9, 4);
+    ctx.stroke();
+    ctx.strokeStyle = '#17100b';
+    ctx.lineWidth = 2.2;
+    // 허리 주머니
+    ctx.fillStyle = '#d9bd8f';
+    ctx.beginPath();
+    ctx.moveTo(-13, 6);
+    ctx.quadraticCurveTo(-15, 13, -9, 13.5);
+    ctx.quadraticCurveTo(-4, 13, -5, 7);
+    ctx.quadraticCurveTo(-9, 4.5, -13, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // 새총
+    ctx.strokeStyle = '#8a5425';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(12, 8);
+    ctx.lineTo(12, 0 - atkSwing * 2);
+    ctx.lineTo(8.5, -6 - atkSwing * 2);
+    ctx.moveTo(12, 0 - atkSwing * 2);
+    ctx.lineTo(15.5, -6 - atkSwing * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#17100b';
+    ctx.lineWidth = 2.2;
+    drawHands(-11, 3, 12, 6 - atkSwing * 2, 3.8);
+    drawFace(-12, 9.8);
+    ctx.fillStyle = '#4a2a16';
+    ctx.beginPath();
+    ctx.arc(0, -14.5, 9.8, Math.PI, 0);
+    ctx.quadraticCurveTo(0, -17.2, -9.8, -14.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // 큰 동그란 안경 (흰 눈동자 + 검은 눈)
+    ctx.fillStyle = '#fff';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(-4.2, -11.5, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(4.2, -11.5, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#17100b';
+    ctx.beginPath();
+    ctx.arc(-4.2, -11.5, 1.6, 0, Math.PI * 2);
+    ctx.arc(4.2, -11.5, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+  } else {
+    // 구슬: 파란 머리띠 + 긴 검은 머리 + 초록 원피스 + 파란 구슬·주머니 + 웅크린 자세
+    headY = -12;
+    headR = 9.4;
+    const hairWave = Math.sin(timeSec * 11 + u.animSeed) * 1.2;
+    ctx.fillStyle = '#2b1a12';
+    ctx.beginPath();
+    ctx.ellipse(-9, -2 + hairWave * 0.4, 3.6, 9, 0.08, 0, Math.PI * 2);
+    ctx.ellipse(9, -2 - hairWave * 0.4, 3.6, 9, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawFeet('#7a4a21', 4.8, 2.7, 6.5, 12, 0.3);
+    ctx.fillStyle = '#0aa37e';
+    ctx.beginPath();
+    ctx.moveTo(-8, -3);
+    ctx.lineTo(8, -3);
+    ctx.lineTo(12, 11);
+    ctx.lineTo(-11, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#067a5e';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-7, -1); ctx.lineTo(9, 9);
+    ctx.stroke();
+    ctx.strokeStyle = '#17100b';
+    ctx.lineWidth = 2.2;
+    // 주머니 (오른손)
+    ctx.fillStyle = '#efe3cf';
+    ctx.beginPath();
+    ctx.moveTo(9, 7);
+    ctx.quadraticCurveTo(7, 13.5, 12.5, 13.5);
+    ctx.quadraticCurveTo(17, 13, 15.5, 7.5);
+    ctx.quadraticCurveTo(12, 5.5, 9, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawHands(-11, 4, 12, 7, 3.7);
+    // 파란 구슬 (왼손)
+    ctx.fillStyle = '#35b6f2';
+    ctx.beginPath();
+    ctx.arc(-12.5, 1 - atkSwing * 5, 5 + atkSwing * 1.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-14.5, -1.5 - atkSwing * 5);
+    ctx.quadraticCurveTo(-11, 1 - atkSwing * 5, -13, 4 - atkSwing * 5);
+    ctx.stroke();
+    ctx.strokeStyle = '#17100b';
+    ctx.lineWidth = 2.2;
+    drawFace(-12, 9.4);
+    ctx.fillStyle = '#1597d6';
+    ctx.beginPath();
+    ctx.arc(0, -14.2, 9.4, Math.PI, 0);
+    ctx.quadraticCurveTo(0, -16.8, -9.4, -14.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   }
 
   // 모든 선수에게 아군(연두색) / 적군(빨간색) 머리띠 착용!
   drawTeamHeadband(ctx, headY, headR, ally, timeSec, u.animSeed);
+  } // end image fallback body
 
   ctx.restore(); // end body transform
 
@@ -1493,7 +1477,7 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     // 5. 머리 위 크게 보이는 [묵찌빠 아이콘 + 짧은 이름] 배지 + 체력바!
     const hpPct = Math.max(0, Math.min(1, u.hp / u.maxHp));
     const rpsIcon = u.rps === 'scissors' ? '✂' : u.rps === 'rock' ? '✊' : '🖐';
-    const rpsBg = u.rps === 'scissors' ? '#1e824c' : u.rps === 'rock' ? '#d35400' : '#1976d2';
+    const rpsBg = u.rps === 'scissors' ? '#f51d2d' : u.rps === 'rock' ? '#1267f2' : '#ffc400'; // 계열 아이콘: 바위 파랑·가위 빨강·보 노랑
     const dprScale = Math.max(1, w / 390);
     const pillH = 17 * dprScale;
     const iconR = 9 * dprScale;
@@ -1504,7 +1488,7 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.font = `900 ${Math.round(10.5 * dprScale)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
     const textW = ctx.measureText(labelText).width;
     const pillW = Math.max(48 * dprScale, iconR * 2 + textW + 11 * dprScale);
-    const badgeY = -rPx * 1.72 - pillH * 0.65;
+    const badgeY = (window.getCharImg(u.cardId, u.twinIdx) ? -rPx * 2.18 : -rPx * 1.72) - pillH * 0.65; // 원본 이미지 키만큼 이름표 위로
 
     // 이름표: 두꺼운 테두리 없이 반투명 배경만 최소로
     ctx.fillStyle = 'rgba(18, 10, 4, 0.55)';
@@ -1519,13 +1503,13 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.arc(iconX, badgeY, iconR, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = u.rps === 'paper' ? '#3a2a00' : '#ffffff';
     ctx.font = `900 ${Math.round(10.5 * dprScale)}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(rpsIcon, iconX, badgeY + 0.6 * dprScale);
 
-    // 짧은 특성 이름만 (예: 날쌘, 장사, 똘똘, 멜빵바지, 쌍둥이, 구슬)
+    // 짧은 특성 이름만 (예: 날쌘, 천하장사, 똘똘이, 멜빵치마, 쌍둥이, 구슬)
     ctx.font = `900 ${Math.round(10.5 * dprScale)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
     ctx.fillStyle = u.isIron ? '#e1bee7' : ally ? '#e8ffbe' : '#ffd0d0';
     ctx.textAlign = 'left';
