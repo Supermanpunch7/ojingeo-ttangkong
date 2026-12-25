@@ -2686,10 +2686,10 @@
       const item = document.createElement('div');
       item.className = 'deck-mini-item';
       item.innerHTML = `
-        <div class="dm-top"><span style="color:#9c14b8">${c.cost}💧</span><span>${c.rpsKor}</span></div>
-        <div style="width:30px;height:28px">${window.getCardSVG(c.id)}</div>
+        <div class="dm-top"><span class="dm-cost">${c.cost}💧</span><span class="dm-type">${c.rpsKor}</span></div>
+        <div class="dm-art">${window.getCardSVG(c.id)}</div>
         <div class="dm-name">${c.name}</div>
-        <div class="dm-role">${c.role.slice(0, 6)}</div>
+        <div class="dm-role">${c.role}</div>
       `;
       item.addEventListener('click', () => {
         window.sfx.cardSelect();

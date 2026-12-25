@@ -1465,3 +1465,322 @@ button:focus-visible, .ver-inline:focus-visible {
   font-weight: 700;
   color: rgba(255, 246, 229, 0.72);
 }
+
+/* --- 로비 리디자인: 갈색 나무 패널 · 금색 온라인 카드 · 크림 덱 카드 (캐릭터 그림 유지) --- */
+#lobby-modal {
+  padding: 8px;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(255, 190, 96, 0.16), transparent 52%),
+    rgba(18, 10, 5, 0.82);
+}
+#lobby-modal .lobby-card {
+  width: 100%;
+  max-width: 430px;
+  height: 100%;
+  max-height: 100%;
+  padding: 15px 15px 12px;
+  gap: 8px;
+  border: 1px solid rgba(58, 33, 16, 0.9);
+  border-radius: 24px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 232, 190, 0.035) 0,
+      rgba(255, 232, 190, 0.035) 44px,
+      rgba(43, 22, 8, 0.16) 45px,
+      rgba(43, 22, 8, 0.16) 46px
+    ),
+    radial-gradient(circle at 50% 0%, rgba(255, 214, 145, 0.28), transparent 46%),
+    linear-gradient(180deg, #9b6a3d 0%, #7d5029 48%, #633c1e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 205, 0.45),
+    inset 0 -18px 34px rgba(43, 22, 8, 0.28),
+    0 16px 38px rgba(0, 0, 0, 0.55);
+  scrollbar-width: none;
+}
+#lobby-modal .lobby-card::-webkit-scrollbar { display: none; }
+#lobby-modal .lobby-header { gap: 5px; }
+#lobby-modal .arena-tag {
+  padding: 4px 13px;
+  border: none;
+  background: linear-gradient(180deg, #fff3d4 0%, #ecd3a4 100%);
+  color: #4b2c13;
+  font-size: 11.5px;
+  letter-spacing: -0.2px;
+  box-shadow: 0 2px 5px rgba(43, 22, 8, 0.28);
+}
+#lobby-modal .lobby-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  font-size: clamp(32px, 9.6vw, 40px);
+  line-height: 1.08;
+  letter-spacing: -1px;
+  color: #ffc93c;
+  -webkit-text-stroke: 1px rgba(74, 38, 5, 0.9);
+  text-shadow: 0 3px 0 #5b3208, 0 6px 10px rgba(43, 22, 8, 0.42);
+  white-space: nowrap;
+}
+#lobby-modal .lobby-title-emoji {
+  font-size: 0.78em;
+  -webkit-text-stroke: 0;
+  text-shadow: 0 3px 5px rgba(43, 22, 8, 0.4);
+}
+#lobby-modal .lobby-sub {
+  color: #fff0d2;
+  font-size: 13px;
+  letter-spacing: -0.3px;
+  text-shadow: 0 1px 2px rgba(43, 22, 8, 0.55);
+}
+#lobby-modal .version-bar { margin-top: 1px; flex-wrap: nowrap; }
+#lobby-modal .ver-pill {
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 220, 160, 0.38);
+  background: rgba(48, 27, 12, 0.72);
+  color: #ffe6b3;
+  font-size: 11px;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.16);
+}
+#lobby-modal .ver-pill.install-pill {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-color: rgba(255, 240, 210, 0.34);
+  background: rgba(255, 240, 210, 0.1);
+  color: #fff0d2;
+}
+#lobby-modal .mode-grid { gap: 10px; }
+#lobby-modal .mode-btn {
+  min-height: 86px;
+  padding: 10px 6px 9px;
+  gap: 3px;
+  border: 1px solid rgba(255, 220, 160, 0.28);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #4a2c16 0%, #33200f 100%);
+  color: #fff3dc;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 205, 0.14), 0 4px 10px rgba(43, 22, 8, 0.3);
+}
+#lobby-modal .mode-btn.active {
+  border-color: #ffd166;
+  background: linear-gradient(180deg, #e09a22 0%, #b96f0d 58%, #9a5808 100%);
+  color: #fffaf0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 246, 214, 0.55),
+    0 0 0 1px rgba(255, 209, 102, 0.35),
+    0 6px 14px rgba(43, 22, 8, 0.38);
+}
+#lobby-modal .mode-btn .m-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 21px;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 7px rgba(43, 22, 8, 0.35);
+}
+#lobby-modal .mode-btn[data-mode="online"] .m-icon {
+  background: radial-gradient(circle at 35% 30%, #ffe082, #f2a81d 72%);
+}
+#lobby-modal .mode-btn[data-mode="classic"] .m-icon {
+  background: radial-gradient(circle at 35% 30%, #e05245, #8f1f16 74%);
+}
+#lobby-modal .m-title { font-size: 16.5px; font-weight: 900; letter-spacing: -0.4px; }
+#lobby-modal .m-sub { font-size: 11px; font-weight: 700; opacity: 0.88; letter-spacing: -0.3px; }
+#lobby-modal #online-panel {
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid rgba(255, 220, 160, 0.22);
+  border-radius: 16px;
+  background: rgba(43, 24, 11, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 205, 0.1);
+}
+#lobby-modal .online-row { gap: 7px; }
+#lobby-modal .online-input {
+  height: 42px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 220, 160, 0.24);
+  border-radius: 10px;
+  background: rgba(24, 13, 6, 0.88);
+  color: #fff6e5;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-align: left;
+}
+#lobby-modal .online-input::placeholder { color: rgba(255, 240, 210, 0.62); }
+#lobby-modal .online-btn {
+  height: 42px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 3px 7px rgba(24, 13, 6, 0.35);
+}
+#lobby-modal #random-code-btn {
+  width: 46px;
+  padding: 0;
+  font-size: 20px;
+  background: linear-gradient(180deg, #42a5f5 0%, #1565c0 100%);
+}
+#lobby-modal .online-btn.gold {
+  background: linear-gradient(180deg, #ffd54f 0%, #f2a81d 100%);
+  color: #3a2107;
+}
+#lobby-modal .online-status {
+  padding: 0 3px;
+  color: #f0d7b5;
+  font-size: 11.5px;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+#lobby-modal .diff-row {
+  padding: 9px 10px;
+  border: 1px solid rgba(255, 220, 160, 0.22);
+  border-radius: 16px;
+  background: rgba(43, 24, 11, 0.72);
+  color: #fff0d2;
+}
+#lobby-modal .diff-pill {
+  border: 1px solid rgba(255, 220, 160, 0.28);
+  border-radius: 999px;
+  background: rgba(24, 13, 6, 0.55);
+  color: #f0d7b5;
+}
+#lobby-modal .diff-pill.active {
+  border-color: #ffd166;
+  background: linear-gradient(180deg, #ffd54f, #f2a81d);
+  color: #3a2107;
+}
+#lobby-modal .rps-guide-box {
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid rgba(255, 220, 160, 0.2);
+  border-radius: 16px;
+  background: rgba(43, 24, 11, 0.66);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 205, 0.09);
+}
+#lobby-modal .rps-row { gap: 6px; }
+#lobby-modal .rps-pill {
+  flex: 1;
+  padding: 4px 2px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff3d4, #ecd3a4);
+  color: #3d2410;
+  font-size: 11.5px;
+  text-align: center;
+  box-shadow: 0 2px 4px rgba(24, 13, 6, 0.28);
+}
+#lobby-modal .rps-arrow { color: #fff0d2; font-size: 10px; }
+#lobby-modal .rules-bullets {
+  padding-left: 15px;
+  color: #f7e4c8;
+  font-size: 11.5px;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+#lobby-modal .rules-bullets li + li { margin-top: 3px; }
+#lobby-modal .rules-bullets strong { color: #ffe1a0; }
+#lobby-modal .lobby-deck { display: flex; flex-direction: column; gap: 6px; }
+#lobby-modal .card-inspect-line {
+  min-height: 18px;
+  color: #ffca66;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: -0.3px;
+  word-break: keep-all;
+}
+#lobby-modal .deck-strip { gap: 7px; }
+#lobby-modal .deck-mini-item {
+  min-height: 98px;
+  padding: 6px 4px 7px;
+  border: 1px solid rgba(138, 101, 60, 0.75);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fff6dc 0%, #f3e3ba 58%, #e8d2a2 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 3px 7px rgba(43, 22, 8, 0.28);
+}
+#lobby-modal .deck-mini-item:active { transform: scale(0.97); }
+#lobby-modal .deck-mini-item .dm-top {
+  width: 100%;
+  padding: 0 2px;
+  justify-content: space-between;
+  font-size: 11px;
+  line-height: 1;
+}
+#lobby-modal .dm-cost { color: #9c14b8; }
+#lobby-modal .dm-type { color: #3d2410; }
+#lobby-modal .dm-art {
+  width: 54px;
+  height: 46px;
+  margin-top: 1px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+}
+#lobby-modal .dm-art svg { width: 54px; height: 54px; flex: none; display: block; margin-top: -4px; transform: scale(0.92); transform-origin: top center; }
+#lobby-modal .deck-mini-item .dm-name {
+  margin-top: 1px;
+  color: #2b1a0c;
+  font-size: 13px;
+  line-height: 1.15;
+  letter-spacing: -0.4px;
+}
+#lobby-modal .deck-mini-item .dm-role {
+  color: #6b4a2a;
+  font-size: 9.5px;
+  line-height: 1.2;
+  letter-spacing: -0.4px;
+  white-space: nowrap;
+}
+#lobby-modal .battle-cta {
+  margin-top: auto;
+  padding: 13px 16px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffe066 0%, #ffb300 55%, #e08600 100%);
+  color: #3a2107;
+  font-size: 19px;
+  box-shadow: 0 4px 0 #6b3d08, 0 8px 16px rgba(43, 22, 8, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+@media (max-width: 360px) {
+  #lobby-modal .lobby-card { padding: 13px 12px 11px; gap: 8px; }
+  #lobby-modal .m-title { font-size: 15px; }
+  #lobby-modal .m-sub { font-size: 10px; }
+  #lobby-modal .rules-bullets { font-size: 11px; }
+  #lobby-modal .deck-mini-item .dm-name { font-size: 12px; }
+  #lobby-modal .deck-mini-item .dm-role { font-size: 8.5px; }
+  #lobby-modal .online-btn.gold { padding: 0 9px; font-size: 13px; }
+}
+@media (max-height: 760px) {
+  #lobby-modal .lobby-card { padding: 11px 13px 8px; gap: 5px; }
+  #lobby-modal .lobby-header { gap: 3px; }
+  #lobby-modal .lobby-title { font-size: 29px !important; }
+  #lobby-modal .lobby-sub { font-size: 12px; }
+  #lobby-modal .mode-btn { min-height: 72px; padding: 6px 5px; }
+  #lobby-modal .mode-btn .m-icon { width: 29px; height: 29px; font-size: 17px; }
+  #lobby-modal #online-panel { padding: 8px; gap: 5px; }
+  #lobby-modal .online-input, #lobby-modal .online-btn { height: 37px; }
+  #lobby-modal .rps-guide-box { padding: 8px 10px; gap: 5px; }
+  #lobby-modal .rules-bullets { font-size: 10.5px; line-height: 1.4; }
+  #lobby-modal .card-inspect-line { min-height: 34px; }
+  #lobby-modal .deck-mini-item { min-height: 87px; padding: 5px 3px 5px; }
+  #lobby-modal .dm-art { width: 46px; height: 39px; }
+  #lobby-modal .dm-art svg { width: 46px; height: 46px; }
+  #lobby-modal .battle-cta { padding: 10px 14px; font-size: 16px; }
+}
+@media (max-height: 680px) {
+  #lobby-modal .arena-tag { font-size: 10.5px; padding: 3px 10px; }
+  #lobby-modal .lobby-title { font-size: 27px !important; }
+  #lobby-modal .mode-btn { min-height: 68px; }
+  #lobby-modal .mode-btn .m-icon { width: 27px; height: 27px; font-size: 16px; }
+  #lobby-modal .m-title { font-size: 14.5px; }
+  #lobby-modal .rules-bullets { font-size: 10.5px; }
+  #lobby-modal .deck-mini-item { min-height: 84px; }
+  #lobby-modal .dm-art { width: 37px; height: 34px; }
+  #lobby-modal .deck-mini-item .dm-name { font-size: 12px; }
+}
