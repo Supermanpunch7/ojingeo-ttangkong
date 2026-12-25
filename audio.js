@@ -1005,6 +1005,41 @@
       this.duck(0.18, 2.4);
     }
 
+    peerMatched() {
+      this.init();
+      if (!this.ok()) return;
+      const t = this.now();
+      this.jing(t, 0.95, this.sfxBus);
+      [N.D5, N.F5, N.A5, N.D5 + 12].forEach((m, i) => this.gayageum(t + 0.04 + i * 0.06, m, 0.45, 0.95, this.sfxBus, (i - 1.5) * 0.2));
+      this.buk(t + 0.05, 0.85, this.sfxBus);
+      this.buk(t + 0.28, 1.0, this.sfxBus);
+    }
+
+    callOjingeo() {
+      this.init();
+      if (!this.ok()) return;
+      const t = this.now();
+      this.buk(t, 1.1, this.sfxBus);
+      this.buk(t + 0.14, 0.9, this.sfxBus);
+      this.taepyeongso(t + 0.03, N.D5, 0.14, 1.05, this.sfxBus);
+      this.taepyeongso(t + 0.16, N.A5, 0.45, 1.15, this.sfxBus);
+      this.kkwaeng(t + 0.04, 0.95, false, this.sfxBus);
+      this.kkwaeng(t + 0.18, 1.05, true, this.sfxBus);
+      this.voice('오징어!', { force: true, rate: 1.02, pitch: 1.25 });
+    }
+
+    callTtangkong() {
+      this.init();
+      if (!this.ok()) return;
+      const t = this.now();
+      this.jing(t, 1.15, this.sfxBus);
+      this.warHorn(t + 0.04, ROOTS.D + 12, 0.95, 0.95, this.sfxBus);
+      this.brass(t + 0.05, ROOTS.D + 12, 0.65, 1.25, this.sfxBus);
+      for (let i = 0; i < 4; i++) this.kkwaeng(t + 0.08 + i * 0.075, 0.9, i === 3, this.sfxBus);
+      this.crowd(1.1, 1.6);
+      this.voice('땅콩!', { force: true, rate: 1.05, pitch: 1.35 });
+    }
+
     matchStart() {
       this.init();
       if (!this.ok()) return;

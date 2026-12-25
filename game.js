@@ -36,27 +36,34 @@
   const menuBtn = document.getElementById('menu-btn');
   const diffRowEl = document.getElementById('diff-row');
   const onlinePanelEl = document.getElementById('online-panel');
-  const createRoomBtn = document.getElementById('create-room-btn');
-  const cancelRoomBtn = document.getElementById('cancel-room-btn');
-  const onlineCodeBox = document.getElementById('online-code-box');
-  const onlineCodeNum = document.getElementById('online-code-num');
-  const copyInviteBtn = document.getElementById('copy-invite-btn');
-  const onlineJoinRow = document.getElementById('online-join-row');
   const joinCodeInput = document.getElementById('join-code-input');
-  const joinRoomBtn = document.getElementById('join-room-btn');
+  const randomCodeBtn = document.getElementById('random-code-btn');
+  const enterRoomBtn = document.getElementById('enter-room-btn');
   const onlineStatusEl = document.getElementById('online-status');
   const startBattleBtn = document.getElementById('start-battle-btn');
+  const ojtOverlayEl = document.getElementById('ojt-call-overlay');
+  const ojtRoomTagEl = document.getElementById('ojt-call-room-tag');
+  const ojtCallTitleEl = document.getElementById('ojt-call-title');
+  const ojtCallSubEl = document.getElementById('ojt-call-sub');
+  const ojtBigCallBtn = document.getElementById('ojt-big-call-btn');
+  const overlayCopyBtn = document.getElementById('overlay-copy-btn');
+  const overlayCancelBtn = document.getElementById('overlay-cancel-btn');
 
   const HALF_SEC = 90;
   const ALL_DECK_IDS = ['nalssen', 'cheonha', 'ttolttoli', 'dolsoe', 'twins', 'marble', 'dustlog', 'peanutrage'];
 
   const state = {
     running: false,
-    mode: 'classic', // 'classic' (vs AI) | 'online' (P2P 1:1)
+    mode: 'online', // 'online' (4자리 실시간 1:1) | 'classic' (vs AI)
     aiDiff: 'pro',
     trophies: Number(localStorage.getItem('ojt_trophies') || 1250),
     timeSec: 0,
     half: 1,
+    firstOffenseTeam: 'blue',
+    callPhase: 'idle', // 'idle' | 'waiting' | 'ojingeo' | 'ttangkong' | 'playing'
+    ojingeoWinnerTeam: null,
+    ojingeoSent: false,
+    ttangkongPressedLocally: false,
     matchLeft: HALF_SEC,
     elixirRate: 1,
     feverAnnounced: false,
@@ -106,7 +113,7 @@
   const inside = (x, y) => window.isInsideChalkCourt(x, y);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const other = (team) => (team === 'blue' ? 'red' : 'blue');
-  const offenseTeam = () => (state.half === 1 ? 'blue' : 'red');
+  const offenseTeam = () => (state.half === 1 ? state.firstOffenseTeam : other(state.firstOffenseTeam));
   const roleOf = (team) => (team === offenseTeam() ? 'offense' : 'defense');
   const counterOf = (rps) => (rps === 'scissors' ? 'rock' : rps === 'rock' ? 'paper' : 'scissors');
   const alive = (u) => !u.dead;
@@ -887,10 +894,10 @@
     window.sfx.halftime();
     window.sfx.setMode('battle');
     window.sfx.voice('공수 교대!', { force: true });
-    const sub =
-      state.mode === 'online'
-        ? `전반 ${state.blueScore}:${state.redScore} → 후반전 공수교대!`
-        : `전반 ${state.blueScore}:${state.redScore} → 이제 [수비편]! 오징어 안에서 만세통을 지켜라!`;
+    const mineOff = roleOf(myTeam()) === 'offense';
+    const sub = mineOff
+      ? `전반 ${state.blueScore}:${state.redScore} → 후반 이제 [공격편]! 목을 건너 만세통 돌파!`
+      : `전반 ${state.blueScore}:${state.redScore} → 후반 이제 [수비편]! 오징어 안에서 만세통을 지켜라!`;
     showBanner('공수 교대!', sub, '#80d8ff', 2800);
     sendNetEv({ t: 'ev', kind: 'halftime', blueScore: state.blueScore, redScore: state.redScore });
     updateTopRolePlaque();
@@ -934,8 +941,11 @@
   }
 
   function updateSimulation(dt) {
-    if (!state.running) return;
     state.timeSec += dt;
+    if (!state.running) {
+      updateFx(dt);
+      return;
+    }
 
     // 온라인 게스트는 호스트 스냅샷으로 상태를 받고 로컬 연출/HUD만 갱신
     if (isGuestOnline()) {
@@ -965,7 +975,7 @@
       syncLiveHUD();
       if (isHostOnline()) {
         netSyncAccum += dt;
-        if (netSyncAccum >= 0.05) {
+        if (netSyncAccum >= 0.075) {
           netSyncAccum = 0;
           sendOnlineSnapshot();
         }
@@ -1120,7 +1130,7 @@
         scoreGoal(u.team, u);
         break;
       }
-      if (u.role === 'offense' && u.team === 'red' && u.y < g.triBaseY - 0.06) {
+      if (u.role === 'offense' && u.team !== myTeam() && u.y < g.triBaseY - 0.06) {
         enemyNearGoal = true;
       }
 
@@ -1308,7 +1318,7 @@
     syncLiveHUD();
     if (isHostOnline()) {
       netSyncAccum += dt;
-      if (netSyncAccum >= 0.05) {
+      if (netSyncAccum >= 0.075) {
         netSyncAccum = 0;
         sendOnlineSnapshot();
       }
@@ -1584,26 +1594,142 @@
     ctx.restore();
   }
 
-  // ───────────── 온라인 1:1 동기화 (Host ↔ Guest) ─────────────
+  // ───────────── 온라인 1:1 동기화 & 오징어!→땅콩! 선공 쟁탈 (Host ↔ Guest) ─────────────
+  const r3 = (v) => Math.round(v * 1000) / 1000;
   let lastGuestHandKey = '';
+
+  function showWaitingOverlay(code) {
+    state.callPhase = 'waiting';
+    state.ojingeoWinnerTeam = null;
+    state.ojingeoSent = false;
+    state.ttangkongPressedLocally = false;
+    state.running = false;
+    lobbyModal.classList.add('hidden');
+    resultModal.classList.add('hidden');
+    resizeCanvas();
+    ojtOverlayEl.classList.remove('hidden');
+    ojtRoomTagEl.textContent = `방 번호 · ${code}`;
+    ojtCallTitleEl.textContent = '⏳ 친구 대기 중...';
+    ojtCallSubEl.textContent = `친구도 숫자 [${code}] 치고 [대기 / 접속]을 누르면 바로 "오징어!!" 대결이 시작됩니다!`;
+    ojtBigCallBtn.classList.add('hidden');
+    ojtBigCallBtn.classList.remove('ttangkong');
+    ojtBigCallBtn.disabled = false;
+    overlayCopyBtn.style.display = 'inline-block';
+    window.sfx.setMode('lobby');
+  }
+
+  function enterOjingeoShowdown() {
+    state.callPhase = 'ojingeo';
+    state.ojingeoWinnerTeam = null;
+    state.ojingeoSent = false;
+    state.ttangkongPressedLocally = false;
+    state.running = false;
+    lobbyModal.classList.add('hidden');
+    resultModal.classList.add('hidden');
+    resizeCanvas();
+    ojtOverlayEl.classList.remove('hidden');
+    const code = (window.onlineNet && window.onlineNet.roomCode) || '----';
+    ojtRoomTagEl.textContent = `방 번호 · ${code} · 친구 입장!`;
+    ojtCallTitleEl.textContent = '⚡ 친구 입장! 선공 쟁탈!';
+    ojtCallSubEl.textContent = '먼저 "오징어!!" 버튼을 누르는 사람이 전반 공격권!!';
+    ojtBigCallBtn.textContent = '🦑 오징어!!';
+    ojtBigCallBtn.classList.remove('hidden', 'ttangkong');
+    ojtBigCallBtn.disabled = false;
+    overlayCopyBtn.style.display = 'none';
+    window.sfx.peerMatched();
+    window.sfx.voice('오징어!', { force: true, rate: 1.05, pitch: 1.22 });
+    state.flash = 0.85;
+    state.flashColor = '255,215,64';
+    state.shakeTimer = Math.max(state.shakeTimer, 0.22);
+    spawnShockwave(0.5, 0.5, '#ffea00', 0.36, 0.55);
+    spawnDustBurst(0.5, 0.5, 22, 'rgba(255, 224, 102, 0.92)', 0.22);
+    vibrate([40, 30, 70]);
+  }
+
+  function enterTtangkongPhase(winnerTeam) {
+    state.callPhase = 'ttangkong';
+    state.ojingeoWinnerTeam = winnerTeam;
+    state.firstOffenseTeam = winnerTeam;
+    state.ttangkongPressedLocally = false;
+    ojtOverlayEl.classList.remove('hidden');
+    window.sfx.callOjingeo();
+    state.flash = 0.9;
+    state.flashColor = '255,215,64';
+    state.shakeTimer = Math.max(state.shakeTimer, 0.24);
+    spawnShockwave(0.5, 0.5, '#ffea00', 0.42, 0.58);
+    spawnDustBurst(0.5, 0.5, 24, 'rgba(255, 224, 102, 0.95)', 0.24);
+    vibrate([50, 30, 80]);
+
+    const iWon = myTeam() === winnerTeam;
+    if (iWon) {
+      ojtCallTitleEl.textContent = '👑 오징어!! 공격권 획득!';
+      ojtCallSubEl.textContent = '상대방이 "땅콩!!" 을 외치면 바로 전반 공격편으로 시작합니다!';
+      ojtBigCallBtn.classList.add('hidden');
+      ojtBigCallBtn.disabled = true;
+    } else {
+      ojtCallTitleEl.textContent = '🦑 상대가 "오징어!!" 선공 획득!';
+      ojtCallSubEl.textContent = '아래 "땅콩!!" 버튼을 눌러 외치고 전반 수비편으로 시작!';
+      ojtBigCallBtn.textContent = '🥜 땅콩!!';
+      ojtBigCallBtn.classList.remove('hidden');
+      ojtBigCallBtn.classList.add('ttangkong');
+      ojtBigCallBtn.disabled = false;
+    }
+  }
+
+  function handleBigCallBtnClick() {
+    window.sfx.init();
+    if (!isOnline()) return;
+    if (state.callPhase === 'ojingeo') {
+      if (state.ojingeoSent) return;
+      state.ojingeoSent = true;
+      ojtBigCallBtn.disabled = true;
+      if (isHostOnline()) {
+        const winnerTeam = 'blue';
+        window.onlineNet.send({ t: 'ojingeo_locked', winnerTeam });
+        enterTtangkongPhase(winnerTeam);
+      } else {
+        window.onlineNet.send({ t: 'call_ojingeo', team: 'red' });
+      }
+      return;
+    }
+    if (state.callPhase === 'ttangkong' && myTeam() !== state.ojingeoWinnerTeam) {
+      ojtBigCallBtn.disabled = true;
+      state.ttangkongPressedLocally = true;
+      window.sfx.callTtangkong();
+      state.flash = 1.0;
+      state.flashColor = '128,216,255';
+      state.shakeTimer = Math.max(state.shakeTimer, 0.28);
+      spawnShockwave(0.5, 0.5, '#80d8ff', 0.48, 0.6);
+      vibrate([60, 40, 100]);
+      if (isHostOnline()) {
+        state.callPhase = 'playing';
+        ojtOverlayEl.classList.add('hidden');
+        startMatch({ fromTtangkong: true });
+      } else {
+        window.onlineNet.send({ t: 'call_ttangkong' });
+      }
+    }
+  }
+
   function sendOnlineSnapshot() {
     if (!isHostOnline()) return;
     window.onlineNet.send({
       t: 'snap',
       running: state.running,
       half: state.half,
-      matchLeft: state.matchLeft,
+      firstOffenseTeam: state.firstOffenseTeam,
+      matchLeft: r3(state.matchLeft),
       elixirRate: state.elixirRate,
       blueScore: state.blueScore,
       redScore: state.redScore,
       blueLineOuts: state.blueLineOuts,
       redLineOuts: state.redLineOuts,
       blueAmhaeng: state.blueAmhaeng,
-      blueElixir: state.blueElixir,
-      redElixir: state.redElixir,
+      blueElixir: r3(state.blueElixir),
+      redElixir: r3(state.redElixir),
       redHand: state.redHand,
       redQueue: state.redQueue,
-      goalFreezeTimer: state.goalFreezeTimer,
+      goalFreezeTimer: r3(state.goalFreezeTimer),
       units: state.units.map((u) => ({
         uid: u.uid,
         team: u.team,
@@ -1611,36 +1737,53 @@
         cardId: u.cardId,
         name: u.name,
         rps: u.rps,
-        hp: u.hp,
-        maxHp: u.maxHp,
-        x: u.x,
-        y: u.y,
-        vx: u.vx,
-        vy: u.vy,
+        hp: Math.round(u.hp),
+        maxHp: Math.round(u.maxHp),
+        x: r3(u.x),
+        y: r3(u.y),
+        vx: r3(u.vx),
+        vy: r3(u.vy),
         radius: u.radius,
         hopping: u.hopping,
         isIron: u.isIron,
-        jumpArc: u.jumpArc,
-        spawnDelay: u.spawnDelay,
-        atkAnim: u.atkAnim,
-        knockTimer: u.knockTimer,
-        slowTimer: u.slowTimer,
-        rageTimer: u.rageTimer,
-        dashCooldown: u.dashCooldown,
+        jumpArc: r3(u.jumpArc),
+        spawnDelay: r3(u.spawnDelay),
+        atkAnim: r3(u.atkAnim),
+        knockTimer: r3(u.knockTimer),
+        slowTimer: r3(u.slowTimer),
+        rageTimer: r3(u.rageTimer),
+        dashCooldown: r3(u.dashCooldown),
         twinIdx: u.twinIdx,
-        animSeed: u.animSeed,
+        animSeed: r3(u.animSeed),
         routeAlpha: 0,
         waypoints: [],
         wpIdx: 0,
         dead: u.dead
       })),
-      projectiles: state.projectiles.map((p) => ({ x: p.x, y: p.y, kind: p.kind })),
-      spellZones: state.spellZones.map((sz) => ({ kind: sz.kind, x: sz.x, y: sz.y, r: sz.r, life: sz.life, maxLife: sz.maxLife }))
+      projectiles: state.projectiles.map((p) => ({ x: r3(p.x), y: r3(p.y), kind: p.kind })),
+      spellZones: state.spellZones.map((sz) => ({
+        kind: sz.kind,
+        x: r3(sz.x),
+        y: r3(sz.y),
+        r: sz.r,
+        life: r3(sz.life),
+        maxLife: sz.maxLife
+      }))
     });
   }
 
   function applyOnlineSnapshot(snap) {
     const prevHalf = state.half;
+    const prevFirst = state.firstOffenseTeam;
+    if (snap.firstOffenseTeam) state.firstOffenseTeam = snap.firstOffenseTeam;
+    if (snap.running && state.callPhase !== 'playing') {
+      state.callPhase = 'playing';
+      lobbyModal.classList.add('hidden');
+      resultModal.classList.add('hidden');
+      ojtOverlayEl.classList.add('hidden');
+      resizeCanvas();
+      window.sfx.setMode('battle');
+    }
     state.running = snap.running;
     state.half = snap.half;
     state.matchLeft = snap.matchLeft;
@@ -1659,7 +1802,7 @@
     state.projectiles = snap.projectiles || [];
     state.spellZones = snap.spellZones || [];
     const handKey = `${state.redHand.join(',')}|${state.redQueue[0] || ''}`;
-    if (handKey !== lastGuestHandKey || prevHalf !== state.half) {
+    if (handKey !== lastGuestHandKey || prevHalf !== state.half || prevFirst !== state.firstOffenseTeam) {
       lastGuestHandKey = handKey;
       renderHandUI();
       updateTopRolePlaque();
@@ -1670,7 +1813,20 @@
   function handleOnlineMessage(msg) {
     if (!msg || !msg.t) return;
     if (isHostOnline()) {
-      if (msg.t === 'play' && state.running) {
+      if (msg.t === 'call_ojingeo' && state.callPhase === 'ojingeo') {
+        const winnerTeam = msg.team || 'red';
+        window.onlineNet.send({ t: 'ojingeo_locked', winnerTeam });
+        enterTtangkongPhase(winnerTeam);
+      } else if (msg.t === 'call_ttangkong' && state.callPhase === 'ttangkong') {
+        window.sfx.callTtangkong();
+        state.flash = 1.0;
+        state.flashColor = '128,216,255';
+        state.shakeTimer = Math.max(state.shakeTimer, 0.28);
+        spawnShockwave(0.5, 0.5, '#80d8ff', 0.48, 0.6);
+        state.callPhase = 'playing';
+        ojtOverlayEl.classList.add('hidden');
+        startMatch({ fromTtangkong: true });
+      } else if (msg.t === 'play' && state.running) {
         playCard('red', msg.slotIdx, msg.x, msg.y);
       } else if (msg.t === 'skill' && state.running) {
         tryTriggerUnitActiveSkill(msg.x, msg.y, null, 'red');
@@ -1678,17 +1834,27 @@
         spawnEmoteToast(msg.msg, false);
         window.sfx.cardSelect();
       } else if (msg.t === 'rematch') {
-        startMatch();
+        window.onlineNet.send({ t: 'rematch_showdown' });
+        enterOjingeoShowdown();
       }
       return;
     }
     // Guest 수신 처리
-    if (msg.t === 'snap') {
+    if (msg.t === 'ojingeo_locked') {
+      if (state.callPhase === 'ojingeo' || state.callPhase === 'waiting') {
+        enterTtangkongPhase(msg.winnerTeam || 'blue');
+      }
+    } else if (msg.t === 'rematch_showdown') {
+      enterOjingeoShowdown();
+    } else if (msg.t === 'snap') {
       applyOnlineSnapshot(msg);
     } else if (msg.t === 'start') {
       window.sfx.init();
+      state.firstOffenseTeam = msg.firstOffenseTeam || 'blue';
+      state.callPhase = 'playing';
       lobbyModal.classList.add('hidden');
       resultModal.classList.add('hidden');
+      ojtOverlayEl.classList.add('hidden');
       state.running = true;
       state.half = 1;
       state.selectedSlot = null;
@@ -1700,10 +1866,30 @@
       updateTopRolePlaque();
       updateScoreHUD();
       renderHandUI();
-      window.sfx.matchStart();
-      window.sfx.setMode('battle');
-      window.sfx.voice('오징어 땅콩, 시작!', { force: true });
-      showBanner('온라인 대전 시작!', '전반전: 수비편! 오징어 안에서 만세통을 지켜라!', '#80d8ff', 2600);
+      if (msg.fromTtangkong) {
+        if (!state.ttangkongPressedLocally) {
+          window.sfx.callTtangkong();
+          state.flash = 1.0;
+          state.flashColor = '128,216,255';
+          spawnShockwave(0.5, 0.5, '#80d8ff', 0.48, 0.6);
+        }
+        state.ttangkongPressedLocally = false;
+        window.sfx.setMode('battle');
+        setTimeout(() => window.sfx.whistle(true), 420);
+      } else {
+        window.sfx.matchStart();
+        window.sfx.setMode('battle');
+        window.sfx.voice('오징어 땅콩, 시작!', { force: true });
+      }
+      const iAmOffense = roleOf(myTeam()) === 'offense';
+      showBanner(
+        iAmOffense ? '전반 · 공격편!' : '전반 · 수비편!',
+        iAmOffense
+          ? '👑 오징어 선공! 목을 건너 강해진 뒤 문(입구)으로 만세통 돌파!'
+          : '🥜 땅콩 수비! 오징어 안에서 만세통을 사수하라!',
+        iAmOffense ? '#ffca28' : '#80d8ff',
+        2600
+      );
     } else if (msg.t === 'ev') {
       if (msg.kind === 'deploy') {
         spawnDustBurst(msg.x, msg.y, 10);
@@ -1761,7 +1947,15 @@
         window.sfx.halftime();
         window.sfx.setMode('battle');
         window.sfx.voice('공수 교대!', { force: true });
-        showBanner('공수 교대!', `전반 ${msg.blueScore}:${msg.redScore} → 후반전 이제 [공격편]! 목을 건너 만세통 돌파!`, '#80d8ff', 2800);
+        const mineOff = roleOf(myTeam()) === 'offense';
+        showBanner(
+          '공수 교대!',
+          mineOff
+            ? `전반 ${msg.blueScore}:${msg.redScore} → 후반 이제 [공격편]! 목을 건너 만세통 돌파!`
+            : `전반 ${msg.blueScore}:${msg.redScore} → 후반 이제 [수비편]! 오징어 안에서 만세통을 지켜라!`,
+          '#80d8ff',
+          2800
+        );
         updateTopRolePlaque();
       } else if (msg.kind === 'fever') {
         window.sfx.fever();
@@ -1840,7 +2034,7 @@
     const me = myTeam();
     const mine = roleOf(me) === 'offense' ? '공격' : '수비';
     if (state.mode === 'online') {
-      topRoleNameEl.textContent = `🌐 ${me === 'blue' ? '방장' : '도전자'} (${mine}편)`;
+      topRoleNameEl.textContent = `🌐 나 (${mine}편)`;
     } else {
       topRoleNameEl.textContent = `플레이어 (${mine}편)`;
     }
@@ -1939,9 +2133,10 @@
   });
 
   // ───────────── 경기 시작/종료 ─────────────
-  function startMatch() {
+  function startMatch(opts = {}) {
+    const fromTtangkong = !!(opts && opts.fromTtangkong);
     if (state.mode === 'online' && !isOnline()) {
-      onlineStatusEl.textContent = '먼저 [방 만들기] 또는 친구의 방 코드로 [입장]을 완료해주세요!';
+      onlineStatusEl.textContent = '먼저 숫자 4자리를 입력하고 [⏳ 대기 / 접속]을 눌러주세요!';
       window.sfx.denied();
       return;
     }
@@ -1949,9 +2144,16 @@
       window.onlineNet.send({ t: 'rematch' });
       return;
     }
+    if (state.mode !== 'online') {
+      state.firstOffenseTeam = 'blue';
+      state.callPhase = 'idle';
+    } else {
+      state.callPhase = 'playing';
+    }
     window.sfx.init();
     lobbyModal.classList.add('hidden');
     resultModal.classList.add('hidden');
+    ojtOverlayEl.classList.add('hidden');
     Object.assign(state, {
       running: true,
       half: 1,
@@ -1990,16 +2192,29 @@
     updateTopRolePlaque();
     updateScoreHUD();
     renderHandUI();
-    window.sfx.matchStart();
-    window.sfx.setMode('battle');
-    window.sfx.voice('오징어 땅콩, 시작!', { force: true });
-    const sub =
-      state.mode === 'online'
-        ? '온라인 1:1 전반전! 선은 절대 못 넘어요! 목을 건너 강해진 뒤 문으로 돌파!'
-        : '선은 절대 못 넘어요! 삼각형 밑 목을 건너 강해진 뒤 문(입구)으로 만세통 돌파!';
-    showBanner('전반전 시작!', sub, '#ffca28', 2600);
+    if (fromTtangkong) {
+      window.sfx.setMode('battle');
+      setTimeout(() => window.sfx.whistle(true), 420);
+    } else {
+      window.sfx.matchStart();
+      window.sfx.setMode('battle');
+      window.sfx.voice('오징어 땅콩, 시작!', { force: true });
+    }
+    const iAmOffense = roleOf(myTeam()) === 'offense';
+    if (state.mode === 'online') {
+      showBanner(
+        iAmOffense ? '전반 · 공격편!' : '전반 · 수비편!',
+        iAmOffense
+          ? '👑 오징어 선공! 목을 건너 강해진 뒤 문(입구)으로 만세통 돌파!'
+          : '🥜 땅콩 수비! 오징어 안에서 만세통을 사수하라!',
+        iAmOffense ? '#ffca28' : '#80d8ff',
+        2600
+      );
+    } else {
+      showBanner('전반전 시작!', '선은 절대 못 넘어요! 삼각형 밑 목을 건너 강해진 뒤 문(입구)으로 만세통 돌파!', '#ffca28', 2600);
+    }
     if (isHostOnline()) {
-      window.onlineNet.send({ t: 'start' });
+      window.onlineNet.send({ t: 'start', firstOffenseTeam: state.firstOffenseTeam, fromTtangkong });
       sendOnlineSnapshot();
     }
   }
@@ -2106,106 +2321,150 @@
       });
     });
 
-    // ── 온라인 1:1 방 만들기 / 초대 링크 / 입장 ──
+    // ── 온라인 1:1 4자리 번호 즉시 접속 · 대기 · 오징어!→땅콩! 선공 쟁탈 ──
+    const enterOnlineRoom = async (rawCode, preferredBroker = 0) => {
+      const digits = String(rawCode || '').replace(/[^0-9]/g, '').slice(0, 4);
+      joinCodeInput.value = digits;
+      if (digits.length !== 4) {
+        onlineStatusEl.textContent = '숫자 4자리를 입력해주세요! (예: 1234 또는 🎲 버튼)';
+        window.sfx.denied();
+        joinCodeInput.focus();
+        return;
+      }
+      state.mode = 'online';
+      document.querySelectorAll('.mode-btn[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'online'));
+      updateLobbyModeUI();
+      enterRoomBtn.disabled = true;
+      enterRoomBtn.textContent = '접속 중...';
+      try {
+        const code = await window.onlineNet.enterRoom(digits, preferredBroker);
+        showWaitingOverlay(code);
+      } catch (e) {
+        onlineStatusEl.textContent = `연결 실패: ${(e && e.message) || '잠시 후 다시 시도해주세요.'}`;
+        window.sfx.denied();
+      } finally {
+        enterRoomBtn.disabled = false;
+        enterRoomBtn.textContent = '⏳ 대기 / 접속';
+      }
+    };
+
     if (window.onlineNet) {
       window.onlineNet.onStatus = (msg) => {
         onlineStatusEl.textContent = msg;
       };
-      window.onlineNet.onConnected = (role) => {
-        window.sfx.cardSelect();
-        if (role === 'host') {
-          setTimeout(() => startMatch(), 450);
-        }
+      window.onlineNet.onConnected = () => {
+        enterOjingeoShowdown();
       };
       window.onlineNet.onMessage = handleOnlineMessage;
       window.onlineNet.onDisconnect = () => {
-        if (state.running) {
-          state.running = false;
-          showBanner('연결 종료', '상대방과의 온라인 연결이 끊어졌습니다.', '#ff6e63', 2400);
+        const activeNow = state.running || state.callPhase !== 'idle';
+        state.running = false;
+        state.callPhase = 'idle';
+        ojtOverlayEl.classList.add('hidden');
+        if (activeNow) {
+          showBanner('연결 종료', '상대방이 방을 나갔습니다.', '#ff6e63', 2200);
           setTimeout(() => {
             lobbyModal.classList.remove('hidden');
             window.sfx.setMode('lobby');
-          }, 1600);
+          }, 1300);
         }
       };
-
-      const setHostingUI = (hosting, code = '') => {
-        onlineCodeBox.classList.toggle('active', hosting);
-        if (code) onlineCodeNum.textContent = code;
-        cancelRoomBtn.style.display = hosting ? 'inline-block' : 'none';
-        onlineJoinRow.style.display = hosting ? 'none' : 'flex';
-        createRoomBtn.textContent = hosting ? '⏳ 상대 입장 대기 중...' : '🏠 방 만들기 (호스트)';
-        createRoomBtn.disabled = hosting;
-      };
-
       window.onlineNet.onRoomClosed = () => {
-        setHostingUI(false);
+        state.callPhase = 'idle';
+        ojtOverlayEl.classList.add('hidden');
       };
 
-      createRoomBtn.addEventListener('click', async () => {
+      joinCodeInput.addEventListener('input', () => {
+        const cleaned = joinCodeInput.value.replace(/[^0-9]/g, '').slice(0, 4);
+        if (joinCodeInput.value !== cleaned) joinCodeInput.value = cleaned;
+      });
+      joinCodeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          window.sfx.init();
+          window.sfx.cardSelect();
+          enterOnlineRoom(joinCodeInput.value);
+        }
+      });
+
+      randomCodeBtn.addEventListener('click', () => {
         window.sfx.init();
         window.sfx.cardSelect();
-        createRoomBtn.disabled = true;
-        try {
-          const code = await window.onlineNet.createRoom();
-          setHostingUI(true, code);
-        } catch (e) {
-          setHostingUI(false);
-        }
+        const rand = String(Math.floor(1000 + Math.random() * 9000));
+        joinCodeInput.value = rand;
+        onlineStatusEl.textContent = `번호 [${rand}] 생성! [⏳ 대기 / 접속]을 누르고 친구에게 [${rand}]를 알려주세요!`;
       });
 
-      cancelRoomBtn.addEventListener('click', () => {
+      enterRoomBtn.addEventListener('click', () => {
+        window.sfx.init();
         window.sfx.cardSelect();
-        window.onlineNet.close();
-        onlineStatusEl.textContent = '방을 닫았습니다. 다시 만들거나 친구 방 코드로 입장하세요!';
+        enterOnlineRoom(joinCodeInput.value);
       });
 
-      copyInviteBtn.addEventListener('click', async () => {
+      ojtBigCallBtn.addEventListener('click', handleBigCallBtnClick);
+
+      overlayCopyBtn.addEventListener('click', async () => {
+        window.sfx.init();
+        window.sfx.cardSelect();
         const url = window.onlineNet.getInviteUrl();
         try {
           await navigator.clipboard.writeText(url);
-          onlineStatusEl.textContent = '📋 초대 링크 복사 완료! 이 화면을 켜둔 채 카톡·문자로 친구에게 보내세요.';
+          ojtCallSubEl.textContent = `📋 초대 링크 복사 완료! 친구에게 보내거나 숫자 [${window.onlineNet.roomCode}]만 알려주세요!`;
         } catch (e) {
-          onlineStatusEl.textContent = `이 화면을 켜둔 채 방 코드 [${window.onlineNet.roomCode}]를 친구에게 알려주세요!`;
+          ojtCallSubEl.textContent = `친구에게 사이트 주소와 숫자 [${window.onlineNet.roomCode}]를 알려주세요!`;
         }
-        window.sfx.cardSelect();
       });
 
-      joinRoomBtn.addEventListener('click', async () => {
+      overlayCancelBtn.addEventListener('click', () => {
         window.sfx.init();
         window.sfx.cardSelect();
-        joinRoomBtn.disabled = true;
-        try {
-          await window.onlineNet.joinRoom(joinCodeInput.value);
-        } catch (e) {
-          /* status already updated */
-        } finally {
-          joinRoomBtn.disabled = false;
-        }
+        window.onlineNet.close();
+        state.running = false;
+        state.callPhase = 'idle';
+        ojtOverlayEl.classList.add('hidden');
+        lobbyModal.classList.remove('hidden');
+        onlineStatusEl.textContent = '대기를 취소했습니다. 숫자 4자리를 입력해 다시 시작하세요!';
+        window.sfx.setMode('lobby');
       });
 
-      // ?room=XXXX 초대 링크로 접속 시 자동 온라인 모드 전환 & 코드 입력
-      const roomParam = new URLSearchParams(window.location.search).get('room');
-      if (roomParam) {
-        state.mode = 'online';
-        document.querySelectorAll('.mode-btn[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'online'));
-        joinCodeInput.value = roomParam.replace(/[^0-9A-Za-z]/g, '').slice(0, 6);
-        onlineStatusEl.textContent = `초대받은 방 [${joinCodeInput.value}]! [입장] 버튼을 눌러 대전을 시작하세요!`;
+      // ?room=XXXX&b=N 초대 링크로 접속 시 자동으로 4자리 방에 바로 진입!
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = (params.get('room') || '').replace(/[^0-9]/g, '').slice(0, 4);
+      const brokerParam = Number(params.get('b') || 0);
+      if (roomParam.length === 4) {
+        joinCodeInput.value = roomParam;
+        enterOnlineRoom(roomParam, Number.isFinite(brokerParam) ? brokerParam : 0);
       }
     }
     updateLobbyModeUI();
 
-    startBattleBtn.addEventListener('click', startMatch);
-    document.getElementById('rematch-btn').addEventListener('click', startMatch);
+    startBattleBtn.addEventListener('click', () => startMatch());
+    document.getElementById('rematch-btn').addEventListener('click', () => {
+      window.sfx.init();
+      window.sfx.cardSelect();
+      if (state.mode === 'online' && isOnline()) {
+        if (isGuestOnline()) {
+          window.onlineNet.send({ t: 'rematch' });
+        } else {
+          window.onlineNet.send({ t: 'rematch_showdown' });
+          enterOjingeoShowdown();
+        }
+      } else {
+        startMatch();
+      }
+    });
     document.getElementById('back-lobby-btn').addEventListener('click', () => {
       resultModal.classList.add('hidden');
+      ojtOverlayEl.classList.add('hidden');
       lobbyModal.classList.remove('hidden');
       window.sfx.setMode('lobby');
+      if (window.ojtUpdater) window.ojtUpdater.applyPendingIfIdle();
     });
     menuBtn.addEventListener('click', () => {
       state.running = false;
+      ojtOverlayEl.classList.add('hidden');
       lobbyModal.classList.remove('hidden');
       window.sfx.setMode('lobby');
+      if (window.ojtUpdater) window.ojtUpdater.applyPendingIfIdle();
     });
     muteBtn.addEventListener('click', () => {
       window.sfx.init();
@@ -2296,5 +2555,22 @@
   requestAnimationFrame(frameLoop);
 
   // 디버그/테스트용 훅
-  window.__ojt = { state, inside, buildAttackRoute, resolveDeploy, playCard, step: updateSimulation, render: renderArena, finishMatch };
+  window.__ojt = {
+    state,
+    inside,
+    buildAttackRoute,
+    resolveDeploy,
+    playCard,
+    step: updateSimulation,
+    render: renderArena,
+    finishMatch,
+    startMatch,
+    showWaitingOverlay,
+    enterOjingeoShowdown,
+    enterTtangkongPhase,
+    handleBigCallBtnClick,
+    handleOnlineMessage,
+    roleOf,
+    offenseTeam
+  };
 })();

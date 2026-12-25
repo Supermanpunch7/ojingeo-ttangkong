@@ -1,0 +1,88 @@
+name: Deploy Ojingeo Ttangkong to GitHub Pages (Auto Version)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Stamp automatic version & build static bundle
+        run: |
+          BASE_VER=$(tr -d ' \r\n' < VERSION)
+          COMMIT_COUNT=$(git rev-list --count HEAD)
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          export APP_VERSION="v${BASE_VER}.${COMMIT_COUNT}"
+          export APP_BUILD="${APP_VERSION}-${SHORT_SHA}"
+          export SHORT_SHA
+          export UPDATED_AT=$(TZ="Asia/Seoul" date +"%Y-%m-%dT%H:%M:%S+09:00")
+          echo "Building ${APP_VERSION} (${APP_BUILD}) at ${UPDATED_AT}"
+
+          mkdir -p _site
+          for f in index.html style.css audio.js sprites.js net.js game.js updater.js sw.js manifest.webmanifest icon-192.png icon-512.png .nojekyll VERSION README.md; do
+            if [ -f "$f" ]; then
+              cp "$f" "_site/$f"
+            fi
+          done
+
+          node -e '
+            const fs = require("fs");
+            const ver = process.env.APP_VERSION;
+            const build = process.env.APP_BUILD;
+            const sha = process.env.SHORT_SHA;
+            const updatedAt = process.env.UPDATED_AT;
+
+            fs.writeFileSync("_site/version.json", JSON.stringify({
+              version: ver,
+              build: build,
+              commit: sha,
+              updatedAt: updatedAt
+            }, null, 2) + "\n");
+
+            let html = fs.readFileSync("_site/index.html", "utf8");
+            html = html.replace(/window\.APP_VERSION\s*=\s*\x27[^\x27]*\x27/g, "window.APP_VERSION = \x27" + ver + "\x27");
+            html = html.replace(/window\.APP_BUILD\s*=\s*\x27[^\x27]*\x27/g, "window.APP_BUILD = \x27" + build + "\x27");
+            html = html.replace(/\?v=[^"\x27]+/g, "?v=" + build);
+            html = html.replace(/(data-app-version[^>]*>)[^<]*(<)/g, "$1" + ver + "$2");
+            fs.writeFileSync("_site/index.html", html);
+
+            let sw = fs.readFileSync("_site/sw.js", "utf8");
+            sw = sw.replace(/const APP_BUILD\s*=\s*\x27[^\x27]*\x27;/, "const APP_BUILD = \x27" + build + "\x27;");
+            fs.writeFileSync("_site/sw.js", sw);
+
+            let up = fs.readFileSync("_site/updater.js", "utf8");
+            up = up.replace(/window\.APP_VERSION \|\| \x27[^\x27]*\x27/, "window.APP_VERSION || \x27" + ver + "\x27");
+            fs.writeFileSync("_site/updater.js", up);
+          '
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -5,8 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>오징어 땅콩 – 정통 골목 공수전</title>
   <meta name="description" content="정통 오징어 땅콩 규칙(깽깽이 출발, 강 건너 암행어사, 선 밖 밀어내기·끌어당기기 아웃, 만세통 득점, 전·후반 공수교대)에 실시간 카드 전략과 웅장한 국악 배경음을 더한 모바일 대전 게임" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='52' font-size='52'>🦑</text></svg>" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#2b1608" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="stylesheet" href="style.css?v=v1.4.7" />
 </head>
 <body>
   <main id="app-shell">
@@ -18,7 +24,7 @@
             <div class="role-shield" aria-hidden="true">🦑</div>
             <div class="plaque-titles">
               <div id="plaque-role-name" class="plaque-name">플레이어 (공격편)</div>
-              <div class="plaque-sub">오징어 땅콩</div>
+              <div class="plaque-sub">오징어 땅콩 · <span class="ver-inline" data-app-version data-version-check title="터치해 업데이트 확인">v1.4.7</span></div>
             </div>
           </div>
           <div class="wood-plaque trophy-strip">
@@ -63,6 +69,19 @@
         <div id="banner-layer">
           <div id="big-banner" class="big-banner">GOAL!</div>
           <div id="sub-banner" class="sub-banner">만세통 돌파 성공!</div>
+        </div>
+        <!-- 온라인 대기 & 오징어! → 땅콩! 선공 쟁탈 오버레이 -->
+        <div id="ojt-call-overlay" class="ojt-overlay hidden">
+          <div class="wood-plaque ojt-call-card">
+            <div id="ojt-call-room-tag" class="arena-tag">방 번호 · ----</div>
+            <h2 id="ojt-call-title" class="ojt-call-title">⏳ 친구 대기 중...</h2>
+            <p id="ojt-call-sub" class="ojt-call-sub">친구도 같은 숫자 4자리를 입력하면 바로 시작합니다!</p>
+            <button id="ojt-big-call-btn" class="ojt-big-call-btn hidden" type="button">🦑 오징어!!</button>
+            <div id="ojt-wait-actions" class="online-row" style="width:100%;justify-content:center;margin-top:4px">
+              <button id="overlay-copy-btn" class="online-btn" type="button">📋 초대 링크 복사</button>
+              <button id="overlay-cancel-btn" class="online-btn" type="button" style="background:#8d2b24;border-color:#3a0d0a">✖ 나가기</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -112,22 +131,28 @@
             <span class="arena-tag">제1경기장 · 방과후 동네 흙마당</span>
             <h1 class="lobby-title">오징어 땅콩</h1>
             <p class="lobby-sub">정통 골목 규칙 × 실시간 카드 전략 · 자진모리 국악 배틀</p>
+            <div class="version-bar">
+              <button type="button" class="ver-pill" data-version-check title="최신 버전 확인">
+                🔄 <span data-app-version>v1.4.7</span> · 자동 업그레이드
+              </button>
+              <button type="button" id="pwa-install-btn" class="ver-pill install-pill">📲 홈 화면 앱 설치</button>
+            </div>
           </div>
 
           <div class="mode-grid" role="tablist" aria-label="대전 모드 선택">
-            <button class="mode-btn active" type="button" data-mode="classic">
+            <button class="mode-btn active" type="button" data-mode="online">
+              <span class="m-icon">🌐</span>
+              <span>온라인 1:1 대전</span>
+              <small style="font-size:9px;opacity:0.8">숫자 4자리 바로 접속!</small>
+            </button>
+            <button class="mode-btn" type="button" data-mode="classic">
               <span class="m-icon">🦑</span>
               <span>정통 AI 대전</span>
               <small style="font-size:9px;opacity:0.8">전반 공격 · 후반 수비 vs AI</small>
             </button>
-            <button class="mode-btn" type="button" data-mode="online">
-              <span class="m-icon">🌐</span>
-              <span>온라인 1:1 대전</span>
-              <small style="font-size:9px;opacity:0.8">방 코드 · 친구 초대 실시간</small>
-            </button>
           </div>
 
-          <div id="diff-row" class="diff-row">
+          <div id="diff-row" class="diff-row" style="display:none">
             <span>라이벌 AI 난이도</span>
             <div class="diff-pills">
               <button class="diff-pill" type="button" data-diff="normal">동네 친구</button>
@@ -136,23 +161,13 @@
             </div>
           </div>
 
-          <div id="online-panel">
+          <div id="online-panel" class="active">
             <div class="online-row">
-              <button id="create-room-btn" class="online-btn gold" type="button" style="flex:1">🏠 방 만들기 (호스트)</button>
-              <button id="cancel-room-btn" class="online-btn" type="button" style="display:none;background:#8d2b24;border-color:#3a0d0a">✖ 방 닫기</button>
+              <input id="join-code-input" class="online-input" type="text" inputmode="numeric" maxlength="4" placeholder="숫자 4자리 (예: 1234)" aria-label="방 번호 4자리 입력" />
+              <button id="random-code-btn" class="online-btn" type="button" title="랜덤 번호">🎲</button>
+              <button id="enter-room-btn" class="online-btn gold" type="button">⏳ 대기 / 접속</button>
             </div>
-            <div id="online-code-box" class="online-code-box">
-              <div>
-                <div style="font-size:9.5px;color:#ffe082;font-weight:800">내 방 코드 (친구에게 알려주세요)</div>
-                <div id="online-code-num" class="online-code-num">----</div>
-              </div>
-              <button id="copy-invite-btn" class="online-btn" type="button">📋 초대 링크 복사</button>
-            </div>
-            <div id="online-join-row" class="online-row">
-              <input id="join-code-input" class="online-input" type="text" inputmode="numeric" maxlength="6" placeholder="친구 방 코드 4자리" aria-label="방 코드 입력" />
-              <button id="join-room-btn" class="online-btn" type="button">🚪 입장</button>
-            </div>
-            <div id="online-status" class="online-status">방을 만들거나 친구의 4자리 코드를 입력해 온라인 1:1 대전을 시작하세요!</div>
+            <div id="online-status" class="online-status">친구와 같은 숫자 4자리를 입력하고 [대기 / 접속]을 누르면 바로 연결! (오징어 먼저 누르면 공격권!)</div>
           </div>
 
           <div class="rps-guide-box">
@@ -201,9 +216,14 @@
     </section>
   </main>
 
-  <script src="audio.js"></script>
-  <script src="sprites.js"></script>
-  <script src="net.js"></script>
-  <script src="game.js"></script>
+  <script>
+    window.APP_VERSION = 'v1.4.7';
+    window.APP_BUILD = 'v1.4.7';
+  </script>
+  <script src="updater.js?v=v1.4.7"></script>
+  <script src="audio.js?v=v1.4.7"></script>
+  <script src="sprites.js?v=v1.4.7"></script>
+  <script src="net.js?v=v1.4.7"></script>
+  <script src="game.js?v=v1.4.7"></script>
 </body>
 </html>
