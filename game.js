@@ -2686,7 +2686,7 @@
       const item = document.createElement('div');
       item.className = 'deck-mini-item';
       item.innerHTML = `
-        <div class="dm-top"><span class="dm-cost">${c.cost}💧</span><span class="dm-type">${c.rpsKor}</span></div>
+        <div class="dm-top"><span class="dm-cost">${c.cost}💧</span><span class="dm-type ${c.rps}">${c.rpsKor}</span></div>
         <div class="dm-art">${window.getCardSVG(c.id)}</div>
         <div class="dm-name">${c.name}</div>
         <div class="dm-role">${c.role}</div>
@@ -2924,7 +2924,7 @@
           if (isGuestOnline()) window.onlineNet.send({ t: 'emote', msg: em.dataset.msg });
           else window.onlineNet.send({ t: 'ev', kind: 'emote', msg: em.dataset.msg });
         } else if (Math.random() < 0.65) {
-          const replies = ['흥! 이번엔 내가 막는다! 😤', '깽깽이 조심해~! 😜', '장사 출동이다! 💪', '선 밟지 마라~! 👀'];
+          const replies = ['흥! 이번엔 내가 막는다! 😤', '깽깽이 조심해~! 😜', '천하장사 출동이다! 💪', '선 밟지 마라~! 👀'];
           setTimeout(() => spawnEmoteToast(replies[Math.floor(Math.random() * replies.length)], false), 700);
         }
       });

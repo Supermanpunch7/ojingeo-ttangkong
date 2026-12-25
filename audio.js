@@ -1106,13 +1106,13 @@
       this.jing(t + 1.18, 0.85, this.sfxBus);
     }
 
-    // 캐릭터별 목소리 — 남녀 구성 매칭 (장사 성인 남성 가장 굵게, 소년/소녀 연령감 유지)
+    // 캐릭터별 목소리 — 남녀 구성 매칭 (천하장사 성인 남성 가장 굵게, 소년/소녀 연령감 유지)
     // base: 기합 기본 주파수(Hz), pitch/rate: 대사 음성, formant: 모음 공명 배율(여 > 남)
     charVoice(cardId, twinIdx = 0) {
       const V = {
-        cheonha: { gender: 'male', base: 95, pitch: 0.72, rate: 1.02, formant: 0.82 }, // 장사: 성인 남성, 가장 낮고 굵게
-        ttolttoli: { gender: 'male', base: 185, pitch: 1.05, rate: 1.2, formant: 1.0 }, // 똘똘: 소년
-        dolsoe: { gender: 'female', base: 255, pitch: 1.26, rate: 1.16, formant: 1.16 }, // 멜빵바지: 힘찬 소녀
+        cheonha: { gender: 'male', base: 95, pitch: 0.72, rate: 1.02, formant: 0.82 }, // 천하장사: 성인 남성, 가장 낮고 굵게
+        ttolttoli: { gender: 'male', base: 185, pitch: 1.05, rate: 1.2, formant: 1.0 }, // 똘똘이: 소년
+        dolsoe: { gender: 'female', base: 255, pitch: 1.26, rate: 1.16, formant: 1.16 }, // 멜빵치마: 힘찬 소녀
         nalssen: { gender: 'female', base: 300, pitch: 1.38, rate: 1.28, formant: 1.25 }, // 날쌘: 밝은 소녀
         marble: { gender: 'female', base: 320, pitch: 1.42, rate: 1.2, formant: 1.3 } // 구슬: 가장 높고 맑게
       };
@@ -1175,7 +1175,7 @@
         this.woodblock(t + 0.055, 1620, 0.24);
         if (isCrit) this.voice('얍얍!', { rate: v.rate, pitch: v.pitch });
       } else if (cardId === 'cheonha') {
-        // 장사(성인 남성): 묵직한 강펀치 쾅!
+        // 천하장사(성인 남성): 묵직한 강펀치 쾅!
         this.buk(t, isCrit ? 1.15 : 0.85, this.sfxBus);
         this.osc(t, { type: 'triangle', freq: 150, slideTo: 42, slideDur: 0.13, dur: 0.16, vol: 0.34 });
         if (isCrit) {
@@ -1183,12 +1183,12 @@
           this.voice('이야압!', { rate: v.rate, pitch: v.pitch });
         }
       } else if (cardId === 'dolsoe') {
-        // 멜빵바지(소녀): 쿵-쾅 돌진 박치기!
+        // 멜빵치마(소녀): 쿵-쾅 돌진 박치기!
         this.retroKick(t, 1.05, this.sfxBus);
         this.osc(t + 0.03, { type: 'sawtooth', freq: 120, slideTo: 48, slideDur: 0.14, dur: 0.18, vol: 0.26 });
         if (isCrit) this.voice('밀어붙여!', { rate: v.rate, pitch: v.pitch });
       } else if (cardId === 'ttolttoli') {
-        // 똘똘(소년): 새총 핑~탁!
+        // 똘똘이(소년): 새총 핑~탁!
         this.osc(t, { type: 'triangle', freq: 420, slideTo: 1320, slideDur: 0.08, dur: 0.11, vol: 0.2 });
         if (isCrit) this.voice('받아라!', { rate: v.rate, pitch: v.pitch });
       } else if (cardId === 'marble') {
