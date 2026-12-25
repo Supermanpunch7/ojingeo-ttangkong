@@ -139,16 +139,17 @@
           <div id="online-panel">
             <div class="online-row">
               <button id="create-room-btn" class="online-btn gold" type="button" style="flex:1">🏠 방 만들기 (호스트)</button>
+              <button id="cancel-room-btn" class="online-btn" type="button" style="display:none;background:#8d2b24;border-color:#3a0d0a">✖ 방 닫기</button>
             </div>
             <div id="online-code-box" class="online-code-box">
               <div>
-                <div style="font-size:9.5px;color:#ffe082;font-weight:800">내 방 코드</div>
+                <div style="font-size:9.5px;color:#ffe082;font-weight:800">내 방 코드 (친구에게 알려주세요)</div>
                 <div id="online-code-num" class="online-code-num">----</div>
               </div>
               <button id="copy-invite-btn" class="online-btn" type="button">📋 초대 링크 복사</button>
             </div>
-            <div class="online-row">
-              <input id="join-code-input" class="online-input" type="text" inputmode="numeric" maxlength="6" placeholder="방 코드 4자리" aria-label="방 코드 입력" />
+            <div id="online-join-row" class="online-row">
+              <input id="join-code-input" class="online-input" type="text" inputmode="numeric" maxlength="6" placeholder="친구 방 코드 4자리" aria-label="방 코드 입력" />
               <button id="join-room-btn" class="online-btn" type="button">🚪 입장</button>
             </div>
             <div id="online-status" class="online-status">방을 만들거나 친구의 4자리 코드를 입력해 온라인 1:1 대전을 시작하세요!</div>

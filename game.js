@@ -37,9 +37,11 @@
   const diffRowEl = document.getElementById('diff-row');
   const onlinePanelEl = document.getElementById('online-panel');
   const createRoomBtn = document.getElementById('create-room-btn');
+  const cancelRoomBtn = document.getElementById('cancel-room-btn');
   const onlineCodeBox = document.getElementById('online-code-box');
   const onlineCodeNum = document.getElementById('online-code-num');
   const copyInviteBtn = document.getElementById('copy-invite-btn');
+  const onlineJoinRow = document.getElementById('online-join-row');
   const joinCodeInput = document.getElementById('join-code-input');
   const joinRoomBtn = document.getElementById('join-room-btn');
   const onlineStatusEl = document.getElementById('online-status');
@@ -2127,28 +2129,44 @@
         }
       };
 
+      const setHostingUI = (hosting, code = '') => {
+        onlineCodeBox.classList.toggle('active', hosting);
+        if (code) onlineCodeNum.textContent = code;
+        cancelRoomBtn.style.display = hosting ? 'inline-block' : 'none';
+        onlineJoinRow.style.display = hosting ? 'none' : 'flex';
+        createRoomBtn.textContent = hosting ? '⏳ 상대 입장 대기 중...' : '🏠 방 만들기 (호스트)';
+        createRoomBtn.disabled = hosting;
+      };
+
+      window.onlineNet.onRoomClosed = () => {
+        setHostingUI(false);
+      };
+
       createRoomBtn.addEventListener('click', async () => {
         window.sfx.init();
         window.sfx.cardSelect();
         createRoomBtn.disabled = true;
         try {
           const code = await window.onlineNet.createRoom();
-          onlineCodeNum.textContent = code;
-          onlineCodeBox.classList.add('active');
+          setHostingUI(true, code);
         } catch (e) {
-          onlineCodeBox.classList.remove('active');
-        } finally {
-          createRoomBtn.disabled = false;
+          setHostingUI(false);
         }
+      });
+
+      cancelRoomBtn.addEventListener('click', () => {
+        window.sfx.cardSelect();
+        window.onlineNet.close();
+        onlineStatusEl.textContent = '방을 닫았습니다. 다시 만들거나 친구 방 코드로 입장하세요!';
       });
 
       copyInviteBtn.addEventListener('click', async () => {
         const url = window.onlineNet.getInviteUrl();
         try {
           await navigator.clipboard.writeText(url);
-          onlineStatusEl.textContent = '📋 초대 링크 복사 완료! 카톡이나 문자로 친구에게 보내세요.';
+          onlineStatusEl.textContent = '📋 초대 링크 복사 완료! 이 화면을 켜둔 채 카톡·문자로 친구에게 보내세요.';
         } catch (e) {
-          onlineStatusEl.textContent = `방 코드 [${window.onlineNet.roomCode}]를 친구에게 알려주세요!`;
+          onlineStatusEl.textContent = `이 화면을 켜둔 채 방 코드 [${window.onlineNet.roomCode}]를 친구에게 알려주세요!`;
         }
         window.sfx.cardSelect();
       });
