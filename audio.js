@@ -1,30 +1,58 @@
-// 오징어 땅콩: Web Audio 합성 사운드 엔진 (외부 음원 0개)
-// - 마스터 버스: 컴프레서 + 합성 리버브(콘서트홀 IR) + 음악/효과음 분리 버스 + 덕킹
-// - 배경음: 국악 타악(북·장구·꽹과리·징) + 태평소/대금 선율 + 금관 스탭 + 현악 패드
-//   자진모리(12/8) 장단 기반, 경기 상황(로비 → 전투 → 피버 → 막판 클러치)에 따라 실시간 전환
+// 오징어 땅콩: 80년대 향수 레트로 아케이드 · 시티팝 & 웅장한 브라스 Web Audio 사운드 엔진 (외부 음원 0개)
+// - 마스터 버스: 컴프레서 + 합성 리버브(홀 IR) + 음악/효과음 분리 버스 + 덕킹
+// - 배경음: 밝고 웅장한 80년대 시티팝/오락실 감성 (C Major, DX7 일렉피아노·신스브라스·옥타브 신스베이스·게이트 스네어·크리스탈 아르페지오)
 (function () {
   const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
-  // 계면조(D) 선율: [스텝, 미디, 길이(스텝)]  — 12스텝 = 1마디(자진모리 4박 × 3)
-  const N = { D4: 62, F4: 65, G4: 67, A4: 69, C5: 72, D5: 74, F5: 77, G5: 79, A5: 81 };
-  const MELODY = [
-    [[0, N.A4, 3], [3, N.C5, 3], [6, N.D5, 5]],
-    [[0, N.C5, 2], [2, N.A4, 1], [3, N.G4, 3], [6, N.A4, 6]],
-    [[0, N.F4, 3], [3, N.G4, 3], [6, N.A4, 2], [8, N.C5, 1], [9, N.A4, 3]],
-    [[0, N.G4, 6], [6, N.D4, 6]],
-    [[0, N.D5, 3], [3, N.F5, 3], [6, N.G5, 4], [10, N.F5, 2]],
-    [[0, N.D5, 3], [3, N.C5, 3], [6, N.D5, 6]],
-    [[0, N.A4, 2], [2, N.C5, 1], [3, N.D5, 3], [6, N.C5, 2], [8, N.A4, 1], [9, N.G4, 3]],
-    [[0, N.A4, 6], [6, N.D5, 6]]
+  // 밝은 C Major / 80년대 향수 음계
+  const N = {
+    C4: 60, D4: 62, E4: 64, F4: 65, G4: 67, A4: 69, B4: 71,
+    C5: 72, D5: 74, E5: 76, F5: 77, G5: 79, A5: 81, B5: 83,
+    C6: 84, D6: 86, E6: 88
+  };
+
+  // 16스텝(4/4박 16분음표) × 8마디 — C - G - Am - Em - F - C - Dm - G (80년대 시티팝/골목 히어로 코드 진행!)
+  const ROOTS = { C: 48, G: 43, Am: 45, Em: 40, F: 41, Dm: 50, D: 38, A: 45, Bb: 46 };
+  const PROG80 = ['C', 'G', 'Am', 'Em', 'F', 'C', 'Dm', 'G'];
+  const CHORD_TONES = {
+    C: [0, 4, 7, 11],
+    G: [0, 4, 7, 12],
+    Am: [0, 3, 7, 10],
+    Em: [0, 3, 7, 10],
+    F: [0, 4, 7, 11],
+    Dm: [0, 3, 7, 10]
+  };
+  const MINOR80 = { Am: true, Em: true, Dm: true };
+
+  // 80년대 로비 향수 시티팝 멜로디 [step(0..15), midi, len]
+  const LOBBY_MEL80 = [
+    [[0, N.E5, 3], [3, N.G5, 3], [6, N.C6, 4], [10, N.B5, 2], [12, N.G5, 4]],
+    [[0, N.A5, 3], [3, N.G5, 3], [6, N.D5, 6], [12, N.E5, 4]],
+    [[0, N.C5, 3], [3, N.E5, 3], [6, N.A5, 4], [10, N.G5, 2], [12, N.E5, 4]],
+    [[0, N.G5, 6], [6, N.E5, 4], [10, N.D5, 6]],
+    [[0, N.A5, 3], [3, N.G5, 3], [6, N.F5, 4], [10, N.E5, 2], [12, N.F5, 4]],
+    [[0, N.G5, 4], [4, N.E5, 4], [8, N.C5, 8]],
+    [[0, N.D5, 3], [3, N.F5, 3], [6, N.A5, 4], [10, N.G5, 2], [12, N.F5, 4]],
+    [[0, N.G5, 6], [6, N.A5, 4], [10, N.B5, 6]]
   ];
-  // 피버용 빠른 대선율 (16분 느낌의 꾸밈)
-  const FEVER_RIFF = [
-    [[0, N.D5, 1], [1, N.F5, 1], [2, N.G5, 1], [3, N.A5, 3], [6, N.G5, 1], [7, N.F5, 1], [8, N.D5, 1], [9, N.F5, 3]],
-    [[0, N.G5, 2], [2, N.F5, 1], [3, N.D5, 2], [5, N.C5, 1], [6, N.D5, 6]]
+
+  // 80년대 오락실·88서울 스타일 신나는 히어로 전투 멜로디
+  const BATTLE_MEL80 = [
+    [[0, N.G5, 2], [2, N.E5, 2], [4, N.G5, 2], [6, N.C6, 4], [10, N.B5, 2], [12, N.G5, 4]],
+    [[0, N.A5, 2], [2, N.G5, 2], [4, N.D5, 4], [8, N.G5, 2], [10, N.A5, 2], [12, N.B5, 4]],
+    [[0, N.C6, 3], [3, N.A5, 3], [6, N.E5, 4], [10, N.G5, 2], [12, N.A5, 4]],
+    [[0, N.G5, 4], [4, N.E5, 2], [6, N.G5, 2], [8, N.B5, 4], [12, N.G5, 4]],
+    [[0, N.A5, 2], [2, N.A5, 2], [4, N.C6, 4], [8, N.A5, 2], [10, N.G5, 2], [12, N.F5, 4]],
+    [[0, N.E5, 2], [2, N.G5, 2], [4, N.C6, 4], [8, N.G5, 4], [12, N.E5, 4]],
+    [[0, N.F5, 2], [2, N.A5, 2], [4, N.D6, 4], [8, N.C6, 2], [10, N.A5, 2], [12, N.F5, 4]],
+    [[0, N.G5, 2], [2, N.G5, 2], [4, N.A5, 2], [6, N.B5, 2], [8, N.C6, 4], [12, N.D6, 4]]
   ];
-  const ROOTS = { D: 38, A: 45, F: 41, G: 43, Bb: 46, C: 48 };
-  const PROG = ['D', 'A', 'F', 'G', 'D', 'Bb', 'C', 'D'];
-  const MINOR = { D: true, A: true, G: true };
+
+  // 피버 타임 터보 신스 리프
+  const FEVER_MEL80 = [
+    [[0, N.C6, 2], [2, N.G5, 2], [4, N.A5, 2], [6, N.C6, 2], [8, N.D6, 2], [10, N.C6, 2], [12, N.E6, 4]],
+    [[0, N.D6, 2], [2, N.B5, 2], [4, N.G5, 2], [6, N.B5, 2], [8, N.C6, 4], [12, N.G5, 4]]
+  ];
 
   class AudioEngine {
     constructor() {
@@ -547,7 +575,198 @@
       }, delayMs);
     }
 
-    // ───────────── 배경음 시퀀서 ─────────────
+    // ───────────── 80년대 레트로 시티팝 · 오락실 신스 악기 ─────────────
+    retroKick(t, v = 1, bus = this.musicBus) {
+      const c = this.ctx;
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(165, t);
+      o.frequency.exponentialRampToValueAtTime(44, t + 0.11);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.46 * v, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+      o.connect(g);
+      g.connect(this.out(bus, 0.08));
+      o.start(t);
+      o.stop(t + 0.26);
+      // 80년대 펀치 어택 클릭
+      this.noise(t, { dur: 0.022, vol: 0.1 * v, type: 'bandpass', freq: 2400, q: 1.4, bus, rev: 0.05 });
+    }
+
+    retroSnare(t, v = 1, bus = this.musicBus) {
+      const c = this.ctx;
+      // 게이트 리버브 스네어 바디 + 노이즈 스냅
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(235, t);
+      o.frequency.exponentialRampToValueAtTime(125, t + 0.09);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.24 * v, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      o.connect(g);
+      g.connect(this.out(bus, 0.32));
+      o.start(t);
+      o.stop(t + 0.16);
+      this.noise(t, { dur: 0.21, vol: 0.22 * v, type: 'bandpass', freq: 1950, q: 0.75, bus, rev: 0.55 });
+      this.noise(t + 0.012, { dur: 0.09, vol: 0.12 * v, type: 'highpass', freq: 3400, q: 0.8, bus, rev: 0.35 });
+    }
+
+    retroHat(t, v = 0.7, open = false, bus = this.musicBus) {
+      this.noise(t, {
+        dur: open ? 0.18 : 0.042,
+        vol: (open ? 0.095 : 0.075) * v,
+        type: 'highpass',
+        freq: open ? 6200 : 7800,
+        q: 1.2,
+        bus,
+        rev: open ? 0.22 : 0.06,
+        pan: 0.25
+      });
+    }
+
+    // 80년대 야마하 DX7 감성 FM 일렉트릭 피아노
+    fmEpiano(t, midi, dur, v = 0.8, bus = this.musicBus, pan = 0) {
+      const c = this.ctx;
+      const f = midiToFreq(midi);
+      const car = c.createOscillator();
+      const mod = c.createOscillator();
+      const modG = c.createGain();
+      const env = c.createGain();
+      car.type = 'sine';
+      car.frequency.value = f;
+      mod.type = 'sine';
+      mod.frequency.value = f * 7; // DX7 타인 벨 배음
+      modG.gain.setValueAtTime(f * 2.4 * v, t);
+      modG.gain.exponentialRampToValueAtTime(f * 0.12, t + Math.min(0.22, dur));
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(0.115 * v, t + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.032 * v, t + dur * 0.45);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
+      mod.connect(modG);
+      modG.connect(car.frequency);
+      car.connect(env);
+      env.connect(this.out(bus, 0.36, pan));
+      car.start(t);
+      mod.start(t);
+      car.stop(t + dur + 0.12);
+      mod.stop(t + dur + 0.12);
+    }
+
+    // 80년대 펑키 신스 베이스 (Juno/Moog)
+    retroBass(t, midi, dur, v = 0.9, bus = this.musicBus) {
+      const c = this.ctx;
+      const f = midiToFreq(midi);
+      const o1 = c.createOscillator();
+      const o2 = c.createOscillator();
+      const flt = c.createBiquadFilter();
+      const g = c.createGain();
+      o1.type = 'sawtooth';
+      o2.type = 'square';
+      o1.frequency.value = f;
+      o2.frequency.value = f * 0.5;
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(1450, t);
+      flt.frequency.exponentialRampToValueAtTime(340, t + Math.min(0.18, dur));
+      flt.Q.value = 3.2;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.16 * v, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
+      o1.connect(flt);
+      o2.connect(flt);
+      flt.connect(g);
+      g.connect(this.out(bus, 0.08));
+      o1.start(t);
+      o2.start(t);
+      o1.stop(t + dur + 0.06);
+      o2.stop(t + dur + 0.06);
+    }
+
+    // 80년대 웅장한 폴리 신스 브라스 (88서울·점프 감성)
+    retroBrass(t, rootMidi, dur, v = 0.9, minor = false, bus = this.musicBus) {
+      const c = this.ctx;
+      const third = minor ? 3 : 4;
+      const notes = [rootMidi + 12, rootMidi + 12 + third, rootMidi + 19, rootMidi + 24];
+      const flt = c.createBiquadFilter();
+      const g = c.createGain();
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(620, t);
+      flt.frequency.linearRampToValueAtTime(3600, t + 0.065);
+      flt.frequency.exponentialRampToValueAtTime(1500, t + dur);
+      flt.Q.value = 1.6;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.095 * v, t + 0.032);
+      g.gain.setValueAtTime(0.082 * v, t + Math.max(0.04, dur - 0.08));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.09);
+      flt.connect(g);
+      g.connect(this.out(bus, 0.42));
+      notes.forEach((m, idx) => {
+        const o = c.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = midiToFreq(m);
+        o.detune.value = (idx % 2 === 0 ? -7 : 7);
+        o.connect(flt);
+        o.start(t);
+        o.stop(t + dur + 0.12);
+      });
+    }
+
+    // 80년대 밝고 경쾌한 아케이드 히어로 리드 신스
+    retroLead(t, midi, dur, v = 0.9, bus = this.musicBus) {
+      const c = this.ctx;
+      const f = midiToFreq(midi);
+      const o1 = c.createOscillator();
+      const o2 = c.createOscillator();
+      const vib = c.createOscillator();
+      const vibG = c.createGain();
+      const flt = c.createBiquadFilter();
+      const g = c.createGain();
+      o1.type = 'sawtooth';
+      o2.type = 'square';
+      o1.frequency.value = f;
+      o2.frequency.value = f;
+      o2.detune.value = 8;
+      vib.frequency.value = 5.6;
+      vibG.gain.value = f * 0.008;
+      vib.connect(vibG);
+      vibG.connect(o1.frequency);
+      vibG.connect(o2.frequency);
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(4200, t);
+      flt.frequency.exponentialRampToValueAtTime(1850, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.095 * v, t + 0.014);
+      g.gain.setValueAtTime(0.078 * v, t + Math.max(0.03, dur - 0.06));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+      o1.connect(flt);
+      o2.connect(flt);
+      flt.connect(g);
+      g.connect(this.out(bus, 0.34, 0.08));
+      [o1, o2, vib].forEach((x) => {
+        x.start(t);
+        x.stop(t + dur + 0.08);
+      });
+    }
+
+    // 반짝이는 80년대 크리스탈 벨 아르페지오
+    retroBell(t, midi, dur = 0.24, v = 0.7, bus = this.musicBus, pan = 0) {
+      const c = this.ctx;
+      const f = midiToFreq(midi);
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.075 * v, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g);
+      g.connect(this.out(bus, 0.44, pan));
+      o.start(t);
+      o.stop(t + dur + 0.03);
+    }
+
+    // ───────────── 배경음 시퀀서 (80년대 향수 업비트 16스텝) ─────────────
     setMode(mode) {
       if (this.lobbyReturnTimer) {
         clearTimeout(this.lobbyReturnTimer);
@@ -558,7 +777,6 @@
         this.mode = mode;
         return;
       }
-      // 로비/정지/엔딩은 즉시, 전투 단계 전환은 다음 마디에서 자연스럽게
       if (this.mode === 'off' || mode === 'off' || mode === 'lobby' || this.mode === 'lobby') {
         this.applyMode(mode, true);
       } else {
@@ -569,7 +787,7 @@
     applyMode(mode, resetBar) {
       this.mode = mode;
       this.pendingMode = null;
-      this.tempo = { lobby: 70, battle: 98, fever: 118, clutch: 126 }[mode] || 98;
+      this.tempo = { lobby: 106, battle: 128, fever: 142, clutch: 152 }[mode] || 128;
       if (resetBar) {
         this.step = 0;
         this.bar = 0;
@@ -583,10 +801,10 @@
       if (this.nextTime < this.ctx.currentTime - 0.25) this.nextTime = this.ctx.currentTime + 0.05;
       while (this.nextTime < ahead) {
         if (!this.muted && this.musicOn) this.playStep(this.step, this.bar, this.nextTime);
-        const stepDur = 60 / this.tempo / 3;
+        const stepDur = 60 / this.tempo / 4; // 16분음표
         this.nextTime += stepDur;
         this.step++;
-        if (this.step >= 12) {
+        if (this.step >= 16) {
           this.step = 0;
           this.bar++;
           if (this.pendingMode) this.applyMode(this.pendingMode, false);
@@ -595,97 +813,86 @@
     }
 
     playStep(step, bar, t) {
-      const stepDur = 60 / this.tempo / 3;
-      const barDur = stepDur * 12;
-      const chord = PROG[bar % 8];
+      const stepDur = 60 / this.tempo / 4;
+      const barDur = stepDur * 16;
+      const chord = PROG80[bar % 8];
       const root = ROOTS[chord];
-      const minor = !!MINOR[chord];
+      const minor = !!MINOR80[chord];
+      const tones = CHORD_TONES[chord];
       const mode = this.mode;
 
       if (mode === 'lobby') {
-        // 고요하고 웅장한 산조풍: 패드 + 가야금 아르페지오 + 대금 + 느린 북 + 8마디마다 징·합창
-        if (step === 0) {
-          this.pad(t, root, barDur, 0.85, minor);
-          this.bass(t, root, barDur * 0.9, 0.62);
-          if (bar % 2 === 0) this.buk(t, 0.55);
-          if (bar % 4 === 0) this.choir(t, root, barDur * 1.6, 0.55, minor);
-          if (bar % 8 === 0) this.jing(t, 0.6);
-        }
-        // 가야금 산조 아르페지오
-        const lobbyArp = { 0: 12, 3: 19, 6: minor ? 27 : 28, 9: 24, 11: 19 };
-        if (lobbyArp[step] !== undefined) {
-          this.gayageum(t, root + lobbyArp[step], stepDur * 3.2, step === 0 ? 0.72 : 0.48, this.musicBus, step % 2 === 0 ? -0.25 : 0.25);
-        }
-        if (step === 6 && bar % 2 === 1) this.jangguKung(t, 0.5);
-        if (bar % 16 >= 4) {
-          MELODY[bar % 8].forEach(([s, m, len]) => {
-            if (s === step) this.daegeum(t, m - 12, len * stepDur, 0.92);
+        // 80년대 노을빛 시티팝 로비: DX7 일렉피아노 + 부드러운 그루브 + 반짝이는 벨 멜로디
+        if (step === 0 || step === 10) this.retroKick(t, 0.72);
+        if (step === 4 || step === 12) this.retroSnare(t, 0.58);
+        if (step % 2 === 0) this.retroHat(t, step % 4 === 2 ? 0.52 : 0.34, step === 14);
+        // DX7 코드 스탭
+        if (step === 0 || step === 6 || step === 10) {
+          tones.forEach((semi, idx) => {
+            this.fmEpiano(t + idx * 0.012, root + 12 + semi, stepDur * 4.5, 0.52, this.musicBus, (idx - 1.5) * 0.22);
           });
         }
+        // 따뜻한 시티팝 베이스
+        if (step === 0) this.retroBass(t, root, stepDur * 3.5, 0.72);
+        if (step === 6) this.retroBass(t, root + 7, stepDur * 2.5, 0.6);
+        if (step === 10) this.retroBass(t, root + 12, stepDur * 2.5, 0.65);
+        if (step === 14) this.retroBass(t, root + 7, stepDur * 1.8, 0.55);
+        // 향수 멜로디 (DX7 + 크리스탈 벨)
+        LOBBY_MEL80[bar % 8].forEach(([s, m, len]) => {
+          if (s === step) {
+            this.fmEpiano(t, m, len * stepDur * 1.15, 0.88, this.musicBus, 0.12);
+            if (bar % 16 >= 8) this.retroBell(t, m + 12, len * stepDur * 0.9, 0.45, this.musicBus, -0.18);
+          }
+        });
         return;
       }
 
       const fever = mode === 'fever' || mode === 'clutch';
-      const section = Math.floor(bar / 8) % 4; // 0 장단+가야금, 1 선율, 2 웅장한 금관·합창, 3 클라이맥스 선율
+      const section = Math.floor(bar / 8) % 2; // 0: 80년대 히어로 리드, 1: 웅장한 폴리 브라스 + 리드 클라이맥스
 
-      // ── 타악 (자진모리) ──
-      if (step === 0) {
-        this.buk(t, 1);
-        this.jangguKung(t, 0.92);
-        this.jangguTta(t, 0.72);
+      // ── 80년대 아케이드 팝록 드럼 ──
+      if (step === 0 || step === 8 || step === 10 || (fever && step === 14)) {
+        this.retroKick(t, step === 0 ? 1.05 : 0.88);
       }
-      if (step === 6) this.buk(t, 0.76);
-      if (step === 3 || step === 9) this.jangguKung(t, 0.78);
-      if (step === 2 || step === 5 || step === 8 || step === 11) this.jangguTta(t, step === 8 ? 0.78 : 0.52);
-      if (bar % 4 === 3 && step >= 9) this.buk(t, 0.6 + (step - 9) * 0.16); // 마디 끝 몰아치기
-      if (step === 0 && bar % (fever ? 4 : 8) === 0) this.jing(t, fever ? 0.85 : 0.68);
-
-      if (fever) {
-        if ([0, 1, 3, 4, 6, 7, 9, 10].includes(step)) this.kkwaeng(t, step % 3 === 0 ? 1 : 0.62, false);
-        if (step === 0 && bar % 2 === 0) this.kkwaeng(t, 0.92, true);
-      } else if (section === 2 && (step === 0 || step === 6)) {
-        this.kkwaeng(t, 0.65, step === 0);
+      if (step === 4 || step === 12) this.retroSnare(t, fever ? 1.02 : 0.88);
+      if (bar % 4 === 3 && (step === 14 || step === 15)) this.retroSnare(t, 0.78); // 80년대 마디 필인!
+      if (fever || step % 2 === 0) {
+        this.retroHat(t, step % 4 === 2 ? 0.78 : 0.46, step === 14 && !fever);
       }
 
-      // ── 가야금 12/8 리듬 오스티나토 ──
-      const ost = [12, null, 19, 24, null, 19, minor ? 27 : 28, null, 24, 19, null, 12];
-      if (ost[step] !== null) {
-        this.gayageum(
-          t,
-          root + ost[step],
-          stepDur * 2.1,
-          (step % 3 === 0 ? 0.72 : 0.45) * (fever ? 1.15 : 0.9),
-          this.musicBus,
-          step % 6 < 3 ? -0.28 : 0.28
-        );
+      // ── 옥타브 바운싱 80년대 신스 베이스 ──
+      if (step % 2 === 0) {
+        const oct = step % 4 === 2 ? 12 : 0;
+        const note = step === 14 ? root + 7 : root + oct;
+        this.retroBass(t, note, stepDur * 1.75, fever ? 1.0 : 0.88);
       }
 
-      // ── 베이스 & 웅장한 화성 · 합창 ──
-      if (step === 0) this.bass(t, root, stepDur * 5, 1);
-      if (step === 6) this.bass(t, root, stepDur * 3, 0.85);
-      if (step === 9) this.bass(t, root + 7, stepDur * 3, 0.72);
-      if (step === 0) this.pad(t, root, barDur, section === 1 || section === 3 ? 0.62 : 0.92, minor);
-      if (step === 0 && (section >= 2 || fever)) {
-        this.choir(t, root, barDur * 0.95, fever ? 1.05 : 0.78, minor);
+      // ── DX7 일렉피아노 & 80년대 폴리 브라스 코드 ──
+      if (step === 0 || step === 6 || (fever && step === 12)) {
+        this.retroBrass(t, root, step === 0 ? stepDur * 5.2 : stepDur * 3.0, section === 1 || fever ? 0.95 : 0.65, minor);
       }
-
-      if ((section === 2 || fever) && (step === 0 || (step === 9 && bar % 2 === 1))) {
-        this.brass(t, root, step === 0 ? stepDur * 4 : stepDur * 2, fever ? 1.05 : 0.88);
-      }
-
-      // ── 선율: 태평소 & 대금 ──
-      const playMelody = section === 1 || section === 3 || fever;
-      if (playMelody) {
-        const table = fever && section % 2 === 0 ? FEVER_RIFF[bar % 2] : MELODY[bar % 8];
-        table.forEach(([s, m, len]) => {
-          if (s === step) {
-            this.taepyeongso(t, m, len * stepDur * 0.95, fever ? 1.08 : 0.96);
-            if (section === 3 && !fever) this.daegeum(t, m - 12, len * stepDur, 0.58);
-          }
+      if (step === 4 || step === 10) {
+        tones.forEach((semi, idx) => {
+          this.fmEpiano(t, root + 12 + semi, stepDur * 2.6, 0.44, this.musicBus, (idx - 1.5) * 0.25);
         });
       }
 
-      if (mode === 'clutch' && (step === 0 || step === 6)) this.heartbeat(t, 0.95);
+      // ── 반짝이는 16분 크리스탈 아르페지오 ──
+      if (fever || section === 1) {
+        const arpNote = root + 24 + tones[step % tones.length];
+        this.retroBell(t, arpNote, stepDur * 1.4, fever ? 0.62 : 0.4, this.musicBus, step % 2 === 0 ? -0.35 : 0.35);
+      }
+
+      // ── 신나는 80년대 오락실 히어로 멜로디 ──
+      const mel = fever && bar % 4 >= 2 ? FEVER_MEL80[bar % 2] : BATTLE_MEL80[bar % 8];
+      mel.forEach(([s, m, len]) => {
+        if (s === step) {
+          this.retroLead(t, m, len * stepDur * 0.94, fever ? 1.05 : 0.94);
+          if (section === 1 || fever) this.retroBell(t, m + 12, len * stepDur * 0.8, 0.42, this.musicBus, 0.2);
+        }
+      });
+
+      if (mode === 'clutch' && (step === 0 || step === 8)) this.heartbeat(t, 0.85);
     }
 
     // ───────────── 공용 제어 ─────────────
@@ -858,23 +1065,107 @@
       this.crowd(0.55, 1.1);
     }
 
+    // 만세통 돌파 시 신나는 80년대 스타일 축하 노래! (브라스 + 리드 멜로디 + 벨 글리산도 + 드럼 + 환호)
     goal() {
       this.init();
       if (!this.ok()) return;
       const t = this.now();
-      this.duck(0.15, 2.6);
+      this.duck(0.1, 3.6);
       this.whistle(true);
-      this.jing(t + 0.05, 1.15, this.sfxBus);
-      this.choir(t + 0.12, ROOTS.D, 1.9, 1.05, false, this.sfxBus);
-      this.crowd(1.35, 2.7);
-      // 금관 팡파르 + 뿔나팔 + 태평소
-      this.brass(t + 0.1, ROOTS.D, 0.22, 1.2, this.sfxBus);
-      this.brass(t + 0.38, ROOTS.F, 0.22, 1.2, this.sfxBus);
-      this.brass(t + 0.66, ROOTS.D + 12, 0.95, 1.32, this.sfxBus);
-      this.warHorn(t + 0.66, ROOTS.D + 12, 1.1, 0.85, this.sfxBus);
-      [N.A4, N.C5, N.D5, N.F5, N.G5, N.A5].forEach((m, i) => this.taepyeongso(t + 0.1 + i * 0.09, m, i === 5 ? 0.85 : 0.1, 1.05, this.sfxBus));
-      for (let i = 0; i < 10; i++) this.kkwaeng(t + 0.7 + i * 0.075, 0.9, i === 9, this.sfxBus);
-      for (let i = 0; i < 6; i++) this.buk(t + 0.66 + i * 0.12, 0.62 + i * 0.07, this.sfxBus);
+      this.crowd(1.4, 3.5);
+      // 1. 화려한 C Major 브라스 팡파르 + 80년대 축하 비트
+      this.retroBrass(t + 0.04, ROOTS.C, 0.34, 1.25, false, this.sfxBus);
+      this.retroBrass(t + 0.42, ROOTS.F, 0.34, 1.25, false, this.sfxBus);
+      this.retroBrass(t + 0.80, ROOTS.G, 0.34, 1.28, false, this.sfxBus);
+      this.retroBrass(t + 1.18, ROOTS.C + 12, 1.1, 1.35, false, this.sfxBus);
+      this.retroBrass(t + 2.38, ROOTS.G, 0.45, 1.2, false, this.sfxBus);
+      this.retroBrass(t + 2.86, ROOTS.C + 12, 0.85, 1.38, false, this.sfxBus);
+
+      // 2. 신나는 축하 노래 멜로디 (따라 부를 수 있는 밝은 아케이드 축하송!)
+      const song = [
+        [0.06, N.C5, 0.14], [0.22, N.E5, 0.14], [0.38, N.G5, 0.16], [0.56, N.C6, 0.24],
+        [0.82, N.B5, 0.14], [0.98, N.A5, 0.14], [1.14, N.G5, 0.26],
+        [1.44, N.A5, 0.16], [1.62, N.B5, 0.16], [1.80, N.C6, 0.32],
+        [2.16, N.G5, 0.16], [2.34, N.A5, 0.16], [2.52, N.B5, 0.18], [2.74, N.C6, 0.22], [2.98, N.E6, 0.65]
+      ];
+      song.forEach(([dt, m, dur]) => {
+        this.retroLead(t + dt, m, dur, 1.12, this.sfxBus);
+        this.fmEpiano(t + dt, m - 12, dur + 0.15, 0.72, this.sfxBus, 0);
+      });
+
+      // 3. 반짝이는 불꽃 벨 아르페지오 & 신나는 리듬 박수/드럼
+      [N.C5, N.E5, N.G5, N.C6, N.E6, N.G5 + 12, N.C6 + 12].forEach((m, i) => {
+        this.retroBell(t + 1.18 + i * 0.055, m, 0.42, 0.95, this.sfxBus, (i - 3) * 0.22);
+        this.retroBell(t + 2.86 + i * 0.05, m, 0.55, 1.0, this.sfxBus, (3 - i) * 0.22);
+      });
+      for (let i = 0; i < 12; i++) {
+        const bt = t + 0.06 + i * 0.28;
+        if (i % 2 === 0) this.retroKick(bt, 0.95, this.sfxBus);
+        else this.retroSnare(bt, 0.92, this.sfxBus);
+      }
+      this.jing(t + 1.18, 0.85, this.sfxBus);
+    }
+
+    // 캐릭터별 고유 공격 효과음 + 짧은 기합 대사!
+    charAttack(cardId, isCrit = false) {
+      this.init();
+      if (!this.ok()) return;
+      const t = this.now();
+      if (t - this.lastPunch < 0.055) return;
+      this.lastPunch = t;
+
+      if (cardId === 'nalssen') {
+        // 날쌘: 날카로운 가위 쉭-삭!
+        this.noise(t, { dur: 0.08, vol: isCrit ? 0.24 : 0.16, freq: 3200, sweepTo: 7200, q: 2.2 });
+        this.osc(t, { type: 'sawtooth', freq: 1150, slideTo: 520, slideDur: 0.07, dur: 0.09, vol: 0.16 });
+        if (isCrit) this.voice('쉭! 비켜!', { rate: 1.25, pitch: 1.3 });
+      } else if (cardId === 'twins') {
+        // 쌍둥: 경쾌한 2연타 딱딱!
+        this.woodblock(t, 1280, 0.22);
+        this.woodblock(t + 0.055, 1620, 0.24);
+        if (isCrit) this.voice('얍얍!', { rate: 1.28, pitch: 1.4 });
+      } else if (cardId === 'cheonha') {
+        // 장사: 묵직한 강펀치 쾅!
+        this.buk(t, isCrit ? 1.15 : 0.85, this.sfxBus);
+        this.osc(t, { type: 'triangle', freq: 150, slideTo: 42, slideDur: 0.13, dur: 0.16, vol: 0.34 });
+        if (isCrit) {
+          this.retroBrass(t + 0.02, ROOTS.C, 0.18, 0.85, false, this.sfxBus);
+          this.voice('이야압!', { rate: 1.1, pitch: 0.85 });
+        }
+      } else if (cardId === 'dolsoe') {
+        // 돌쇠: 쿵-쾅 돌진 박치기!
+        this.retroKick(t, 1.05, this.sfxBus);
+        this.osc(t + 0.03, { type: 'sawtooth', freq: 120, slideTo: 48, slideDur: 0.14, dur: 0.18, vol: 0.26 });
+        if (isCrit) this.voice('밀어붙여!', { rate: 1.12, pitch: 0.9 });
+      } else if (cardId === 'ttolttoli') {
+        // 똘똘: 새총 핑~탁!
+        this.osc(t, { type: 'triangle', freq: 420, slideTo: 1320, slideDur: 0.08, dur: 0.11, vol: 0.2 });
+        if (isCrit) this.voice('받아라!', { rate: 1.22, pitch: 1.22 });
+      } else if (cardId === 'marble') {
+        // 구슬: 영롱한 왕구슬 챙~팡!
+        this.retroBell(t, N.E6, 0.16, 0.95, this.sfxBus, 0);
+        this.retroBell(t + 0.04, N.C6, 0.2, 0.85, this.sfxBus, 0.2);
+        if (isCrit) this.voice('왕구슬!', { rate: 1.18, pitch: 1.18 });
+      } else {
+        this.punch(isCrit);
+      }
+      if (isCrit) {
+        this.retroBell(t + 0.02, N.C6 + 12, 0.22, 0.85, this.sfxBus, 0);
+        this.noise(t, { dur: 0.12, vol: 0.22, freq: 1800, q: 0.9 });
+      }
+    }
+
+    charDeployVoice(cardId) {
+      const lines = {
+        nalssen: { t: '가자!', r: 1.22, p: 1.25 },
+        cheonha: { t: '비켜라!', r: 1.06, p: 0.85 },
+        ttolttoli: { t: '조준!', r: 1.18, p: 1.2 },
+        dolsoe: { t: '돌격!', r: 1.08, p: 0.88 },
+        twins: { t: '같이 가!', r: 1.25, p: 1.38 },
+        marble: { t: '구슬 슛!', r: 1.16, p: 1.15 }
+      };
+      const pick = lines[cardId];
+      if (pick) this.voice(pick.t, { rate: pick.r, pitch: pick.p });
     }
 
     concede() {
@@ -884,8 +1175,8 @@
       this.duck(0.2, 2);
       this.whistle(true);
       this.jing(t + 0.05, 0.9, this.sfxBus);
-      this.warHorn(t + 0.1, ROOTS.D, 1.0, 0.75, this.sfxBus);
-      [N.D5, N.C5, N.A4, N.G4].forEach((m, i) => this.daegeum(t + 0.2 + i * 0.2, m, 0.22, 0.9, this.sfxBus));
+      this.retroBrass(t + 0.1, ROOTS.Am, 0.55, 0.85, true, this.sfxBus);
+      [N.E5, N.D5, N.C5, N.A4].forEach((m, i) => this.fmEpiano(t + 0.16 + i * 0.16, m, 0.24, 0.85, this.sfxBus));
       this.crowd(0.7, 1.6);
     }
 

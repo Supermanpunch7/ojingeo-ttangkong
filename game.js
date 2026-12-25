@@ -49,7 +49,7 @@
   const overlayCopyBtn = document.getElementById('overlay-copy-btn');
   const overlayCancelBtn = document.getElementById('overlay-cancel-btn');
 
-  const HALF_SEC = 90;
+  const HALF_SEC = 110;
   const ALL_DECK_IDS = ['nalssen', 'cheonha', 'ttolttoli', 'dolsoe', 'twins', 'marble', 'dustlog', 'peanutrage'];
 
   const state = {
@@ -90,10 +90,13 @@
     floatingTexts: [],
     spellZones: [],
     shockwaves: [],
+    slashFx: [],
+    fireworks: [],
     pointer: { dragging: false, slotIdx: null, nx: 0.5, ny: 0.72, onCourt: false },
     shakeTimer: 0,
     hitstopTimer: 0,
     goalFreezeTimer: 0,
+    goalCelebrateTimer: 0,
     pendingReset: false,
     flash: 0,
     flashColor: '255,215,64',
@@ -214,23 +217,66 @@
     }
   }
 
-  function spawnGoalConfetti() {
-    const colors = ['#ffca28', '#ff5252', '#40c4ff', '#69f0ae', '#e040fb', '#ffffff'];
-    const c = G().circle;
-    for (let i = 0; i < 110; i++) {
-      state.confetti.push({
-        x: c.x + (Math.random() - 0.5) * 0.6,
-        y: c.y + (Math.random() - 0.5) * 0.1,
-        vx: (Math.random() - 0.5) * 0.55,
-        vy: -0.2 + Math.random() * 0.55,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 11,
-        w: 5 + Math.random() * 5,
-        h: 3 + Math.random() * 4,
-        color: colors[i % colors.length],
-        life: 1.8 + Math.random() * 1.0
+  function spawnFireworkBurst(nx, ny, hueColor) {
+    const palette = [hueColor, '#fff176', '#ffffff', '#69f0ae', '#40c4ff', '#ff80ab'];
+    for (let i = 0; i < 28; i++) {
+      const ang = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.14;
+      const spd = 0.16 + Math.random() * 0.24;
+      state.fireworks.push({
+        x: nx,
+        y: ny,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.04,
+        r: 2.6 + Math.random() * 2.8,
+        color: palette[i % palette.length],
+        life: 0.95 + Math.random() * 0.45,
+        maxLife: 1.4
       });
     }
+    spawnShockwave(nx, ny, hueColor, 0.22, 0.55);
+  }
+
+  function spawnGoalConfetti() {
+    const colors = ['#ffca28', '#ff5252', '#40c4ff', '#76ff03', '#e040fb', '#ffffff', '#ff9100'];
+    const c = G().circle;
+    state.goalCelebrateTimer = 3.2;
+    for (let i = 0; i < 180; i++) {
+      state.confetti.push({
+        x: c.x + (Math.random() - 0.5) * 0.85,
+        y: c.y + (Math.random() - 0.5) * 0.18,
+        vx: (Math.random() - 0.5) * 0.65,
+        vy: -0.32 + Math.random() * 0.6,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 13,
+        w: 5.5 + Math.random() * 5.5,
+        h: 3.5 + Math.random() * 4.5,
+        color: colors[i % colors.length],
+        life: 2.3 + Math.random() * 1.2
+      });
+    }
+    // 화려한 만세통 다단 불꽃놀이 + 무지개 충격파!
+    spawnFireworkBurst(c.x, c.y, '#ffea00');
+    setTimeout(() => spawnFireworkBurst(0.24, 0.22, '#76ff03'), 240);
+    setTimeout(() => spawnFireworkBurst(0.76, 0.22, '#40c4ff'), 480);
+    setTimeout(() => spawnFireworkBurst(0.32, 0.38, '#ff4081'), 780);
+    setTimeout(() => spawnFireworkBurst(0.68, 0.38, '#ffca28'), 1050);
+    setTimeout(() => spawnFireworkBurst(c.x, c.y + 0.04, '#ffffff'), 1380);
+  }
+
+  function spawnAttackFx(rps, x, y, isCrit) {
+    state.slashFx.push({
+      rps,
+      x,
+      y,
+      isCrit,
+      ang: Math.random() * Math.PI,
+      life: isCrit ? 0.34 : 0.24,
+      maxLife: isCrit ? 0.34 : 0.24
+    });
+    const color =
+      rps === 'scissors' ? '#76ff03' : rps === 'rock' ? '#ff9100' : '#40c4ff';
+    spawnShockwave(x, y, isCrit ? '#ffea00' : color, isCrit ? 0.14 : 0.08, isCrit ? 0.32 : 0.22);
+    spawnDustBurst(x, y, isCrit ? 16 : 7, isCrit ? 'rgba(255, 234, 0, 0.92)' : 'rgba(255, 240, 200, 0.8)', isCrit ? 0.2 : 0.12);
   }
 
   function vibrate(ms) {
@@ -243,26 +289,25 @@
     }
   }
 
-  // ───────────── 판 위치 보정 ─────────────
+  // ───────────── 판 위치 보정 (발이 분필선에 닿지 않도록 여백 유지) ─────────────
+  const FOOT_MARGIN = 0.014;
   function projectInside(x, y) {
-    if (inside(x, y)) return { x, y };
     const ax = 0.5;
     const ay = 0.64;
-    for (let i = 1; i <= 60; i++) {
-      const t = i / 60;
+    if (inside(x, y) && window.distToChalkWalls(x, y) >= 0.022) return { x, y };
+    for (let i = 1; i <= 65; i++) {
+      const t = i / 65;
       const px = x + (ax - x) * t;
       const py = y + (ay - y) * t;
-      if (inside(px, py)) {
-        // 선에서 살짝 안쪽으로
-        const t2 = Math.min(1, t + 0.04);
-        return { x: x + (ax - x) * t2, y: y + (ay - y) * t2 };
+      if (inside(px, py) && window.distToChalkWalls(px, py) >= 0.022) {
+        return { x: px, y: py };
       }
     }
     return { x: ax, y: ay };
   }
 
   function projectOutside(x, y) {
-    if (!inside(x, y)) return { x, y };
+    if (!inside(x, y) && window.distToChalkWalls(x, y) >= 0.022) return { x, y };
     const dirs = [
       [-1, 0],
       [1, 0],
@@ -275,10 +320,10 @@
         const px = x + dx * s;
         const py = y + dy * s;
         if (px < 0.03 || px > 0.97 || py > 0.97) break;
-        if (!inside(px, py)) {
+        if (!inside(px, py) && window.distToChalkWalls(px, py) >= 0.022) {
           if (s < bestD) {
             bestD = s;
-            best = { x: px + dx * 0.025, y: py + dy * 0.025 };
+            best = { x: clamp(px + dx * 0.012, 0.035, 0.965), y: clamp(py + dy * 0.012, 0.06, 0.97) };
           }
           break;
         }
@@ -291,22 +336,54 @@
     state.shockwaves.push({ x: nx, y: ny, r: 0.015, maxR, color, life: dur, maxLife: dur });
   }
 
+  // 방어팀이 오징어 몸통 아래 문(입구) 근처에 배치하면 바깥으로 나와 만세통으로 역습(+1점)!
+  function isDefenseCounterZone(rawX, rawY) {
+    const g = G();
+    return rawY >= g.sqBottom - 0.11;
+  }
+
+  function buildDefenseCounterRoute(rawX) {
+    const g = G();
+    const c = g.circle;
+    const left = rawX < 0.5;
+    const sx = (v) => (left ? v : 1 - v);
+    return [
+      { x: 0.5, y: g.sqBottom - 0.022 },
+      { x: 0.5, y: g.sqBottom + 0.045 }, // 오징어 몸통에서 문(입구)으로만 나감 (발은 선 절대 불가침!)
+      { x: sx(0.065), y: g.sqBottom + 0.045 },
+      { x: sx(0.065), y: 0.72 },
+      { x: sx(0.055), y: 0.49 },
+      { x: sx(0.085), y: 0.34 },
+      { x: sx(0.22), y: 0.21 },
+      { x: sx(0.35), y: 0.135 },
+      { x: c.x, y: c.y, goal: true, counterGoal: true }
+    ];
+  }
+
   function resolveDeploy(team, card, rawX, rawY) {
     if (card.type === 'spell') {
-      return { x: clamp(rawX, 0.05, 0.95), y: clamp(rawY, 0.08, 0.97) };
+      return { x: clamp(rawX, 0.05, 0.95), y: clamp(rawY, 0.08, 0.97), counterRunner: false };
     }
     if (roleOf(team) === 'offense') {
       const p = projectOutside(clamp(rawX, 0.04, 0.96), clamp(rawY, 0.55, 0.975));
-      return { x: clamp(p.x, 0.035, 0.965), y: clamp(p.y, 0.55, 0.975) };
+      return { x: clamp(p.x, 0.035, 0.965), y: clamp(p.y, 0.55, 0.975), counterRunner: false };
+    }
+    const g = G();
+    if (isDefenseCounterZone(rawX, rawY)) {
+      return {
+        x: clamp(rawX, g.doorLeft + 0.035, g.doorRight - 0.035),
+        y: g.sqBottom - 0.045,
+        counterRunner: true
+      };
     }
     const insidePos = projectInside(clamp(rawX, 0.05, 0.95), clamp(rawY, 0.18, 0.94));
     if (window.isInCircle(insidePos.x, insidePos.y, 0.9)) {
-      return { x: 0.5, y: window.getApexY() + 0.055 };
+      return { x: 0.5, y: window.getApexY() + 0.055, counterRunner: false };
     }
-    return insidePos;
+    return { x: insidePos.x, y: insidePos.y, counterRunner: false };
   }
 
-  // 공격편 이동 경로 (정통 동선: 오징어 선은 절대 넘지 못함! 진입은 오직 문(입구), 삼각형 밑 목만 좌↔우 점프 건너기!)
+  // 공격편 이동 경로 (정통 동선: 발은 오징어 선을 절대 넘지 못함! 진입은 오직 문(입구), 삼각형 밑 목만 좌↔우 점프 건너기!)
   function buildAttackRoute(x, y) {
     const g = G();
     const c = g.circle;
@@ -314,9 +391,8 @@
     const pts = [];
     const centerLane = y > g.sqBottom && x >= g.doorLeft - 0.06 && x <= g.doorRight + 0.06;
     if (centerLane) {
-      // 정면 기습: 문(입구)으로 바로 진입 (목을 안 건너 깽깽이 상태지만 거리가 짧다)
-      pts.push({ x: 0.5, y: g.sqBottom + 0.036 });
-      pts.push({ x: 0.5, y: g.sqBottom - 0.06 });
+      pts.push({ x: 0.5, y: g.sqBottom + 0.04 });
+      pts.push({ x: 0.5, y: g.sqBottom - 0.055 });
       pts.push({ x: 0.5, y: 0.72 });
       pts.push({ x: 0.5, y: g.waistY });
       pts.push({ x: 0.5, y: 0.37 });
@@ -327,25 +403,22 @@
     const left = x < 0.5;
     const sx = (v) => (left ? v : 1 - v);
     const opp = (v) => (left ? 1 - v : v);
-    const outerX = sx(0.08);
-    const oppOuterX = opp(0.08);
-    // 1. 바깥마당을 따라 삼각형 밑 좁은 목(허리) 입구까지 이동
+    const outerX = sx(0.075);
+    const oppOuterX = opp(0.075);
     if ((left && x > g.sqLeft - 0.03) || (!left && x < g.sqRight + 0.03)) {
-      pts.push({ x: outerX, y: Math.max(y, g.sqBottom + 0.036) });
+      pts.push({ x: outerX, y: Math.max(y, g.sqBottom + 0.04) });
     }
     if (y > 0.62) pts.push({ x: outerX, y: 0.62 });
     pts.push({ x: sx(0.115), y: g.waistY });
-    // 2. 삼각형 밑 목을 좌↔우로 점프해서 건넘 (선 밟지 않고 건너면 암행어사 대폭 강화!)
     const startNeckX = left ? g.riverLeft.x : g.riverRight.x;
     const endNeckX = left ? g.riverRight.x : g.riverLeft.x;
     pts.push({ x: startNeckX, y: g.waistY, river: true, neckJumpTo: endNeckX });
     pts.push({ x: endNeckX, y: g.waistY });
-    // 3. 강해진 암행어사로 반대편 바깥마당을 달려 내려가 유일한 입구인 문(입구)으로 진입!
     pts.push({ x: opp(0.115), y: g.waistY });
     pts.push({ x: oppOuterX, y: 0.72 });
-    pts.push({ x: oppOuterX, y: g.sqBottom + 0.04 });
-    pts.push({ x: 0.5, y: g.sqBottom + 0.038 });
-    pts.push({ x: 0.5, y: g.sqBottom - 0.06 });
+    pts.push({ x: oppOuterX, y: g.sqBottom + 0.042 });
+    pts.push({ x: 0.5, y: g.sqBottom + 0.042 });
+    pts.push({ x: 0.5, y: g.sqBottom - 0.055 });
     pts.push({ x: 0.5, y: 0.72 });
     pts.push({ x: 0.5, y: g.waistY });
     pts.push({ x: 0.5, y: 0.37 });
@@ -377,6 +450,7 @@
       castSpell(team, card, pos.x, pos.y);
     } else {
       const role = roleOf(team);
+      const isCounter = role === 'defense' && !!pos.counterRunner;
       const count = card.count || 1;
       for (let i = 0; i < count; i++) {
         const off = count > 1 ? (i === 0 ? -0.042 : 0.042) : 0;
@@ -385,10 +459,13 @@
         const fixed = role === 'offense' ? projectOutside(sx, sy) : projectInside(sx, sy);
         sx = fixed.x;
         sy = fixed.y;
+        const counterSideX = count > 1 ? (i === 0 ? 0.25 : 0.75) : rawX;
         state.units.push({
           uid: nextUid++,
           team,
           role,
+          counterRunner: isCounter,
+          exitedViaDoor: false,
           cardId: card.id,
           name: card.name,
           rps: card.rps,
@@ -400,6 +477,9 @@
           atkInterval: card.atkInterval,
           atkCooldown: 0.25,
           atkAnim: 0,
+          atkAcrossLine: false,
+          atkTargetX: sx,
+          atkTargetY: sy,
           mass: card.mass,
           knockPower: card.knockPower,
           radius: card.radius,
@@ -426,8 +506,8 @@
           jumpArc: 0,
           jumpTimer: 0,
           spawnDelay: 0.6,
-          routeAlpha: 2.6,
-          waypoints: role === 'offense' ? buildAttackRoute(sx, sy) : [],
+          routeAlpha: 2.8,
+          waypoints: role === 'offense' ? buildAttackRoute(sx, sy) : isCounter ? buildDefenseCounterRoute(counterSideX) : [],
           wpIdx: 0,
           dashCooldown: 0,
           ignoreUid: null,
@@ -438,8 +518,16 @@
         });
       }
       spawnDustBurst(pos.x, pos.y, 10);
-      if (isBlue || state.mode === 'online') window.sfx.deploy();
-      sendNetEv({ t: 'ev', kind: 'deploy', x: pos.x, y: pos.y });
+      if (isCounter) {
+        addFloatingText(pos.x, pos.y - 0.04, '⚡바깥 우회 만세통 역습!', '#80d8ff', 13.5);
+      } else if (card.cry) {
+        addFloatingText(pos.x, pos.y - 0.04, `"${card.cry}"`, team === myTeam() ? '#ccff90' : '#ff8a80', 13);
+      }
+      if (isBlue || state.mode === 'online') {
+        window.sfx.deploy();
+        if (team === myTeam()) window.sfx.charDeployVoice(card.id);
+      }
+      sendNetEv({ t: 'ev', kind: 'deploy', x: pos.x, y: pos.y, cardId: card.id });
     }
 
     if (isBlue && myTeam() === 'blue') {
@@ -636,20 +724,36 @@
     return best;
   }
 
-  // 이동 규칙: 공격수든 수비수든 오징어 분필선은 절대 넘을 수 없다! (진입은 오직 문(입구), 목은 전용 점프로만 건넘)
+  // 이동 규칙: 선수 발은 오징어 분필선을 절대 넘을 수 없다! (손만 넘겨 공격 가능!)
+  //  · 공격편: 바깥 → 오직 아래 문(입구)으로만 입장 / 목은 전용 공중 점프
+  //  · 수비편(일반): 오징어 안에서만 이동
+  //  · 수비편(역습): 오징어 몸통에서 문(입구)으로만 나와 바깥으로 돌아 만세통 들어가면 +1점!
   function canMove(u, nx, ny) {
     if (nx < 0.02 || nx > 0.98 || ny < 0.04 || ny > 0.985) return false;
-    if (u.role === 'defense' && window.isInCircle(nx, ny, 0.72) && !window.isInCircle(u.x, u.y, 0.72)) {
-      return false; // 수비는 만세통 한가운데를 막고 서 있을 수 없음
+    // 12개 실선 분필 벽은 발로 절대 횡단 불가 + 발 여백(FOOT_MARGIN) 유지!
+    if (window.segmentCrossesChalkWalls(u.x, u.y, nx, ny)) return false;
+    const nextWallD = window.distToChalkWalls(nx, ny);
+    if (nextWallD < FOOT_MARGIN && nextWallD < window.distToChalkWalls(u.x, u.y)) {
+      return false;
+    }
+    if (u.role === 'defense' && !u.counterRunner && window.isInCircle(nx, ny, 0.72) && !window.isInCircle(u.x, u.y, 0.72)) {
+      return false; // 일반 수비는 만세통 한가운데를 막고 서 있을 수 없음
     }
     const oldIn = inside(u.x, u.y);
     const newIn = inside(nx, ny);
     if (oldIn === newIn) return true;
-    if (u.role === 'defense') return !oldIn && newIn; // 수비는 오징어 밖으로 못 나감
-    if (oldIn && !newIn) return false; // 공격편도 스스로 걸어나가지 않음
     const g = G();
+    const inDoor = nx >= g.doorLeft + 0.015 && nx <= g.doorRight - 0.015 && ny >= g.sqBottom - 0.06 && ny <= g.sqBottom + 0.06;
+    if (u.role === 'defense') {
+      if (!u.counterRunner) return !oldIn && newIn;
+      // 방어팀 역습수: 문(입구)으로만 밖으로 나가고, 바깥을 돌아 위쪽 만세통으로만 들어갈 수 있음!
+      if (oldIn && !newIn) return inDoor;
+      if (!oldIn && newIn) return u.exitedViaDoor && window.isInCircle(nx, ny, 1.08);
+      return false;
+    }
+    if (oldIn && !newIn) return false; // 공격편도 스스로 걸어나가지 않음
     // 공격편은 암행어사여도 선을 절대 넘을 수 없으며, 오직 아래쪽 문(입구)으로만 입장 가능!
-    return nx >= g.doorLeft + 0.008 && nx <= g.doorRight - 0.008 && ny >= g.sqBottom - 0.06;
+    return inDoor;
   }
 
   // ───────────── AI ─────────────
@@ -670,6 +774,7 @@
 
   function aiDefend(hand) {
     const c = G().circle;
+    const g = G();
     const attackers = state.units.filter((u) => alive(u) && u.team === 'blue');
     const defenders = state.units.filter((u) => alive(u) && u.team === 'red');
     let danger = null;
@@ -698,21 +803,32 @@
           (state.redElixir >= 7 || best < 0.25 ? hand.find((i) => i.card.type === 'unit') : null);
         if (pick) {
           const k = pick.card.range > 0.12 ? 0.45 : 0.28;
-          playCard('red', pick.idx, danger.x + (c.x - danger.x) * k, danger.y + (c.y - danger.y) * k);
+          playCard('red', pick.idx, danger.x + (c.x - danger.x) * k, Math.min(g.sqBottom - 0.13, danger.y + (c.y - danger.y) * k));
           return;
         }
+      }
+    }
+    // 여유 엘릭서가 있을 때 가끔 문(입구)으로 나가 바깥 우회 만세통 역습(+1점) 시도!
+    const hasCounter = defenders.some((d) => d.counterRunner);
+    if (!hasCounter && defenders.length >= 2 && state.redElixir >= 7.5 && best > 0.42 && Math.random() < 0.28) {
+      const runner =
+        hand.find((i) => i.card.type === 'unit' && (i.card.id === 'nalssen' || i.card.id === 'twins' || i.card.id === 'dolsoe')) ||
+        hand.find((i) => i.card.type === 'unit');
+      if (runner) {
+        const sideX = Math.random() < 0.5 ? 0.44 : 0.56;
+        playCard('red', runner.idx, sideX, g.sqBottom - 0.04);
+        return;
       }
     }
     const maxGuards = state.aiDiff === 'champion' ? 5 : state.aiDiff === 'pro' ? 4 : 3;
     if (defenders.length < maxGuards && state.redElixir >= 4.5) {
       const apexY = window.getApexY();
-      const g = G();
       const spots = [
         { x: 0.5, y: apexY + 0.065 },
         { x: 0.5, y: g.waistY },
         { x: 0.34, y: 0.44 },
         { x: 0.66, y: 0.44 },
-        { x: 0.5, y: 0.81 },
+        { x: 0.5, y: 0.76 },
         { x: 0.29, y: 0.64 },
         { x: 0.71, y: 0.64 }
       ];
@@ -773,14 +889,18 @@
     if (pick) playCard('red', pick.idx, spawn.x, spawn.y);
   }
 
-  // ───────────── 전투 ─────────────
+  // ───────────── 전투 (발은 선 뒤에 고정, 손만 넘겨서 공격 가능!) ─────────────
   function performAttack(u, target) {
     u.atkCooldown = u.atkInterval / (u.rageTimer > 0 ? 1.42 : u.isIron ? 1.15 : 1.0);
     u.atkAnim = 1.0;
+    u.atkTargetX = target.x;
+    u.atkTargetY = target.y;
     if (u.projectile) {
-      window.sfx.slingshot();
+      u.atkAcrossLine = false;
+      window.sfx.charAttack(u.cardId, false);
       state.projectiles.push({
         team: u.team,
+        cardId: u.cardId,
         kind: u.projectile,
         rps: u.rps,
         x: u.x,
@@ -796,21 +916,23 @@
       });
       return;
     }
-    const pull = inside(u.x, u.y) !== inside(target.x, target.y);
-    applyUnitDamage(u.team, u.rps, u.dmg, u.knockPower, u.x, u.y, target, 0, pull);
+    const acrossLine = inside(u.x, u.y) !== inside(target.x, target.y);
+    u.atkAcrossLine = acrossLine;
+    applyUnitDamage(u.team, u.rps, u.dmg, u.knockPower, u.x, u.y, target, 0, acrossLine, u.cardId);
   }
 
-  function applyUnitDamage(atkTeam, atkRps, baseDmg, knockPower, srcX, srcY, victim, slowDur, pull) {
+  function applyUnitDamage(atkTeam, atkRps, baseDmg, knockPower, srcX, srcY, victim, slowDur, pull, atkCardId = null) {
     if (victim.dead) return;
     const mult = window.getRpsAdvantage(atkRps, victim.rps);
     const isCrit = mult > 1.5;
     victim.hp -= baseDmg * mult;
     if (slowDur > 0) victim.slowTimer = Math.max(victim.slowTimer, slowDur * (isCrit ? 1.4 : 1.0));
-    window.sfx.punch(isCrit);
+    window.sfx.charAttack(atkCardId, isCrit);
+    spawnAttackFx(atkRps, victim.x, victim.y, isCrit);
 
     // 깽깽이(한 발) 중 크리티컬 → 균형을 잃고 두 발이 닿아 아웃
     if (isCrit && victim.hopping) {
-      addFloatingText(victim.x, victim.y - 0.06, 'CRITICAL!', '#ff5722', 16);
+      addFloatingText(victim.x, victim.y - 0.06, '💥CRITICAL!', '#ff5722', 17);
       markOut(victim, '깽깽이 넘어짐!', atkTeam);
       state.shakeTimer = Math.max(state.shakeTimer, 0.16);
       return;
@@ -825,8 +947,8 @@
     let dirX;
     let dirY;
     if (pull) {
-      // 선 반대편 상대는 끌어당긴다 (밖으로 끌어내기 / 안으로 끌어들이기)
-      impulse *= isCrit ? 1.0 : 0.5;
+      // 선 반대편 상대는 손만 넘겨 끌어당긴다 (밖으로 끌어내기 / 안으로 끌어들이기)
+      impulse *= isCrit ? 1.0 : 0.55;
       dirX = -dx / dist;
       dirY = -dy / dist;
     } else {
@@ -840,37 +962,44 @@
     victim.knockByTeam = atkTeam;
 
     if (isCrit) {
-      spawnDustBurst(victim.x, victim.y, 14, 'rgba(232, 204, 162, 0.92)', 0.17);
-      addFloatingText(victim.x, victim.y - 0.045, pull ? 'CRITICAL! 끌어당기기!' : 'CRITICAL!', '#ff5722', 16);
-      state.shakeTimer = Math.max(state.shakeTimer, 0.14);
-    } else {
-      spawnDustBurst(victim.x, victim.y, 5);
+      const cry = (window.CARD_BY_ID[atkCardId] && window.CARD_BY_ID[atkCardId].cry) || 'CRITICAL!';
+      addFloatingText(victim.x, victim.y - 0.05, pull ? '✋손 뻗어 끌어당기기!' : `💥${cry}`, '#ffea00', 16);
+      state.shakeTimer = Math.max(state.shakeTimer, 0.15);
     }
   }
 
-  function scoreGoal(team, u) {
+  function scoreGoal(team, u, customSub = '') {
     if (state.goalFreezeTimer > 0) return;
     if (team === 'blue') state.blueScore++;
     else state.redScore++;
     spawnGoalConfetti();
-    state.shakeTimer = 0.4;
-    state.goalFreezeTimer = 2.2;
+    state.shakeTimer = 0.48;
+    state.goalFreezeTimer = 2.9;
     state.pendingReset = true;
     state.flash = 1;
     state.flashColor = team === 'blue' ? '255,215,64' : '255,82,82';
     const playerScored = team === myTeam();
     if (playerScored) window.sfx.goal();
     else window.sfx.concede();
-    window.sfx.voice('만세!', { force: true, rate: 1.05, pitch: 1.3 });
-    vibrate(playerScored ? [60, 40, 120] : 150);
+    window.sfx.voice(playerScored ? '만세! 최고야!' : '만세 허용!', { force: true, rate: 1.05, pitch: 1.32 });
+    vibrate(playerScored ? [60, 40, 120, 40, 100] : 150);
+    const subText = customSub || `${u ? u.name : ''}이(가) 만세통을 밟았다! +1점 🎉👑`;
     if (playerScored) {
-      showBanner('만세!!', `${u ? u.name : ''}이(가) 만세통을 밟았다! +1점 👑`, '#ffca28', 2300);
+      showBanner('🙌 만세!! +1점!', subText, '#ffca28', 2900);
       aiTaunt(['으악! 만세통 뚫렸다!! 😱', '말도 안 돼~!! 다시 해!'], 700);
     } else {
-      showBanner('만세 허용!', '상대가 만세통을 밟았습니다!', '#ff6e63', 2300);
-      aiTaunt(['만세~! 내가 이겼지롱! 😆', '수비가 구멍이네~ 😜'], 700);
+      showBanner('만세 허용!', customSub ? `상대 ${customSub}` : '상대가 만세통을 밟았습니다!', '#ff6e63', 2800);
+      aiTaunt(['만세~! 내가 이겼지롱! 😆', '바깥 우회 역습 성공~! 😜'], 700);
     }
-    sendNetEv({ t: 'ev', kind: 'goal', team, unitName: u ? u.name : '', blueScore: state.blueScore, redScore: state.redScore });
+    sendNetEv({
+      t: 'ev',
+      kind: 'goal',
+      team,
+      unitName: u ? u.name : '',
+      customSub,
+      blueScore: state.blueScore,
+      redScore: state.redScore
+    });
     updateScoreHUD();
   }
 
@@ -881,6 +1010,7 @@
     state.projectiles = [];
     state.spellZones = [];
     state.shockwaves = [];
+    state.slashFx = [];
     state.blueElixir = 6;
     state.redElixir = 6;
     state.elixirRate = 1;
@@ -914,6 +1044,19 @@
       pt.life -= dt;
       if (pt.life <= 0) state.particles.splice(i, 1);
     }
+    for (let i = state.fireworks.length - 1; i >= 0; i--) {
+      const fw = state.fireworks[i];
+      fw.x += fw.vx * dt;
+      fw.y += fw.vy * dt;
+      fw.vx *= Math.pow(0.28, dt);
+      fw.vy = fw.vy * Math.pow(0.28, dt) + 0.14 * dt;
+      fw.life -= dt;
+      if (fw.life <= 0) state.fireworks.splice(i, 1);
+    }
+    for (let i = state.slashFx.length - 1; i >= 0; i--) {
+      state.slashFx[i].life -= dt;
+      if (state.slashFx[i].life <= 0) state.slashFx.splice(i, 1);
+    }
     for (let i = state.shockwaves.length - 1; i >= 0; i--) {
       const sw = state.shockwaves[i];
       sw.life -= dt;
@@ -936,6 +1079,7 @@
       ft.life -= dt;
       if (ft.life <= 0) state.floatingTexts.splice(i, 1);
     }
+    if (state.goalCelebrateTimer > 0) state.goalCelebrateTimer = Math.max(0, state.goalCelebrateTimer - dt);
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 1.6);
     if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
   }
@@ -1125,27 +1269,41 @@
         continue;
       }
 
-      // 만세통 도달 (원 안쪽 84% 밟으면 만세!)
+      // 방어팀 역습수가 문(입구)을 통해 바깥마당으로 나간 순간 기록!
+      if (u.counterRunner && !u.exitedViaDoor && !inside(u.x, u.y) && u.y > g.sqBottom) {
+        u.exitedViaDoor = true;
+        addFloatingText(u.x, u.y - 0.04, '⚡바깥 우회 돌격!', '#80d8ff', 13);
+      }
+
+      // 만세통 도달 (공격편 OR 문으로 나와 바깥으로 돌아온 방어팀 역습수 모두 +1점 & 화려한 승리 연출!)
       if (u.role === 'offense' && window.isInCircle(u.x, u.y, 0.84)) {
         scoreGoal(u.team, u);
         break;
       }
-      if (u.role === 'offense' && u.team !== myTeam() && u.y < g.triBaseY - 0.06) {
+      if (u.role === 'defense' && u.counterRunner && u.exitedViaDoor && window.isInCircle(u.x, u.y, 0.92)) {
+        scoreGoal(u.team, u, `⚡ 방어팀 ${u.name} 바깥 우회 만세통 돌파! +1점 🎉👑`);
+        break;
+      }
+      if (
+        (u.role === 'offense' && u.team !== myTeam() && u.y < g.triBaseY - 0.06) ||
+        (u.counterRunner && u.exitedViaDoor && u.team !== myTeam() && u.y < 0.34)
+      ) {
         enemyNearGoal = true;
       }
 
       // 타깃 선택
       const offense = u.role === 'offense';
+      const isRunner = offense || !!u.counterRunner;
       let target = null;
-      if (!(offense && u.targetMode === 'goal_only')) {
-        const aggro = offense ? Math.max(0.11, u.range + 0.04) : Math.max(0.17, u.range + 0.05);
+      if (!(isRunner && u.targetMode === 'goal_only')) {
+        const aggro = isRunner ? Math.max(0.11, u.range + 0.045) : Math.max(0.17, u.range + 0.055);
         let bestScore = 999;
         for (const foe of state.units) {
           if (foe.team === u.team || foe.dead || foe.spawnDelay > 0 || foe.neckJump) continue;
           if (foe.uid === u.ignoreUid && u.ignoreTimer > 0) continue;
           const d = Math.hypot(foe.x - u.x, foe.y - u.y);
           if (d > aggro) continue;
-          if (!offense && Math.hypot(foe.x - u.homeX, foe.y - u.homeY) > 0.3) continue;
+          if (!isRunner && Math.hypot(foe.x - u.homeX, foe.y - u.homeY) > 0.3) continue;
           const adv = window.getRpsAdvantage(u.rps, foe.rps);
           const score = d - (adv > 1.5 ? 0.03 : 0) - (!offense && foe.isIron ? 0.03 : 0);
           if (score < bestScore) {
@@ -1158,7 +1316,10 @@
       u.atkCooldown = Math.max(0, u.atkCooldown - dt);
       if (target) {
         const d = Math.hypot(target.x - u.x, target.y - u.y);
-        if (d <= u.range + target.radius * 0.7) {
+        // 발은 선 뒤에 고정한 채, 선 반대편 상대에게 손만 뻗어 공격 가능!
+        const acrossLine = inside(u.x, u.y) !== inside(target.x, target.y);
+        const reach = u.projectile ? u.range : u.range + (acrossLine ? 0.058 : 0);
+        if (d <= reach + target.radius * 0.7) {
           u.vx = 0;
           u.vy = 0;
           if (u.atkCooldown <= 0) performAttack(u, target);
@@ -1172,14 +1333,13 @@
       if (target) {
         destX = target.x;
         destY = target.y;
-      } else if (offense) {
+      } else if (isRunner) {
         const wp = u.waypoints[u.wpIdx];
         if (wp) {
           destX = wp.x;
           destY = wp.y;
           if (Math.hypot(destX - u.x, destY - u.y) < 0.034) {
-            // 삼각형 밑 좁은 목 도약 지점 도달 → 목 위로 폴짝 건너기!
-            if (wp.neckJumpTo !== undefined && u.hopping && !u.isIron) {
+            if (offense && wp.neckJumpTo !== undefined && u.hopping && !u.isIron) {
               u.neckJump = { fromX: u.x, toX: wp.neckJumpTo, t: 0, dur: 0.46 };
               if (u.wpIdx < u.waypoints.length - 1) u.wpIdx++;
               window.sfx.skillDash();
@@ -1201,6 +1361,7 @@
       if (mdist > 0.006) {
         let spd = u.speed;
         if (offense) spd *= u.isIron ? 1.55 : u.hopping ? 0.72 : 1;
+        else if (u.counterRunner) spd *= 1.15;
         if (u.rageTimer > 0) spd *= 1.38;
         if (u.slowTimer > 0) spd *= 0.54;
         const step = Math.min(mdist, spd * dt);
@@ -1252,7 +1413,7 @@
     if (anyHoppingMoved) window.sfx.hopStep();
     if (enemyNearGoal) window.sfx.dangerPulse();
 
-    // 6. 충돌 분리 (선 규칙 유지, 공중 목 점프 중인 유닛 제외)
+    // 6. 충돌 분리 (발은 분필선을 절대 넘거나 밟지 않도록 엄격 보호!)
     const live = state.units.filter((u) => !u.dead && u.spawnDelay <= 0 && !u.neckJump);
     const prev = live.map((u) => ({ x: u.x, y: u.y, in: inside(u.x, u.y) }));
     for (let i = 0; i < live.length; i++) {
@@ -1278,7 +1439,11 @@
     live.forEach((u, i) => {
       if (u.knockTimer > 0) return;
       const nowIn = inside(u.x, u.y);
-      if (nowIn !== prev[i].in) {
+      if (
+        nowIn !== prev[i].in ||
+        window.segmentCrossesChalkWalls(prev[i].x, prev[i].y, u.x, u.y) ||
+        window.distToChalkWalls(u.x, u.y) < FOOT_MARGIN
+      ) {
         u.x = prev[i].x;
         u.y = prev[i].y;
       }
@@ -1297,14 +1462,14 @@
       const step = p.speed * dt;
       if (dist <= step + 0.015) {
         if (p.splashRadius > 0) {
-          spawnDustBurst(p.tx, p.ty, 12, 'rgba(128, 216, 255, 0.85)', 0.16);
+          spawnDustBurst(p.tx, p.ty, 14, 'rgba(128, 216, 255, 0.9)', 0.18);
           state.units.forEach((u) => {
             if (u.team !== p.team && !u.dead && Math.hypot(u.x - p.tx, u.y - p.ty) <= p.splashRadius + u.radius) {
-              applyUnitDamage(p.team, p.rps, p.dmg, p.knockPower, p.tx, p.ty, u, p.slowDur, false);
+              applyUnitDamage(p.team, p.rps, p.dmg, p.knockPower, p.tx, p.ty, u, p.slowDur, false, p.cardId);
             }
           });
         } else if (p.targetRef && !p.targetRef.dead) {
-          applyUnitDamage(p.team, p.rps, p.dmg, p.knockPower, p.x, p.y, p.targetRef, p.slowDur, false);
+          applyUnitDamage(p.team, p.rps, p.dmg, p.knockPower, p.x, p.y, p.targetRef, p.slowDur, false, p.cardId);
         }
         state.projectiles.splice(i, 1);
       } else {
@@ -1373,10 +1538,12 @@
             ctx.stroke();
             ctx.restore();
           } else if (roleOf(me) === 'offense') {
-            drawChalkRouteArrow(w, h, p.x, p.y, buildAttackRoute(p.x, p.y), 0.92, me === 'blue');
+            drawChalkRouteArrow(w, h, p.x, p.y, buildAttackRoute(p.x, p.y), 0.92, true);
+          } else if (p.counterRunner) {
+            drawChalkRouteArrow(w, h, p.x, p.y, buildDefenseCounterRoute(state.pointer.nx), 0.95, true, '#40e0ff');
           } else {
             ctx.save();
-            ctx.strokeStyle = 'rgba(255, 234, 0, 0.75)';
+            ctx.strokeStyle = 'rgba(118, 255, 3, 0.78)';
             ctx.setLineDash([5 * dpr, 4 * dpr]);
             ctx.lineWidth = 2 * dpr;
             ctx.beginPath();
@@ -1390,7 +1557,7 @@
               if (Math.hypot(foe.x - p.x, foe.y - p.y) < 0.26) {
                 const adv = window.getRpsAdvantage(card.rps, foe.rps);
                 ctx.save();
-                ctx.strokeStyle = adv > 1.5 ? '#69f0ae' : adv < 0.9 ? '#ff5252' : '#ffd54f';
+                ctx.strokeStyle = adv > 1.5 ? '#76ff03' : adv < 0.9 ? '#ff5252' : '#ffd54f';
                 ctx.lineWidth = 2 * dpr;
                 ctx.setLineDash([4 * dpr, 4 * dpr]);
                 ctx.beginPath();
@@ -1400,7 +1567,7 @@
                 ctx.font = `900 ${Math.round(11 * dpr)}px sans-serif`;
                 ctx.fillStyle = ctx.strokeStyle;
                 ctx.textAlign = 'center';
-                ctx.fillText(adv > 1.5 ? '★상성 유리!' : adv < 0.9 ? '⚠카운터 주의' : '!', foe.x * w, foe.y * h - 28 * dpr);
+                ctx.fillText(adv > 1.5 ? '★상성 유리!' : adv < 0.9 ? '⚠카운터 주의' : '!', foe.x * w, foe.y * h - 32 * dpr);
                 ctx.restore();
               }
             }
@@ -1410,23 +1577,34 @@
     }
 
     for (const u of state.units) {
-      if (u.role === 'offense' && u.routeAlpha > 0 && u.waypoints.length) {
-        drawChalkRouteArrow(w, h, u.x, u.y, u.waypoints.slice(u.wpIdx), Math.min(0.55, u.routeAlpha * 0.25), u.team === 'blue');
+      if ((u.role === 'offense' || u.counterRunner) && u.routeAlpha > 0 && u.waypoints.length) {
+        drawChalkRouteArrow(
+          w,
+          h,
+          u.x,
+          u.y,
+          u.waypoints.slice(u.wpIdx),
+          Math.min(0.62, u.routeAlpha * 0.26),
+          u.team === me,
+          u.counterRunner ? '#40e0ff' : null
+        );
       }
     }
 
     const sorted = state.units.slice().sort((a, b) => a.y - b.y);
-    for (const u of sorted) window.drawUnitSprite(ctx, w, h, u, state.timeSec);
+    for (const u of sorted) window.drawUnitSprite(ctx, w, h, u, state.timeSec, u.team === me);
 
     for (const p of state.projectiles) {
       ctx.save();
       ctx.translate(p.x * w, p.y * h);
       if (p.kind === 'marble') {
+        ctx.shadowColor = '#40c4ff';
+        ctx.shadowBlur = 10 * dpr;
         ctx.fillStyle = '#4fc3f7';
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2 * dpr;
+        ctx.lineWidth = 2.2 * dpr;
         ctx.beginPath();
-        ctx.arc(0, 0, 6.5 * dpr, 0, Math.PI * 2);
+        ctx.arc(0, 0, 7 * dpr, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       } else {
@@ -1434,9 +1612,69 @@
         ctx.strokeStyle = '#1e1107';
         ctx.lineWidth = 1.6 * dpr;
         ctx.beginPath();
-        ctx.arc(0, 0, 4.5 * dpr, 0, Math.PI * 2);
+        ctx.arc(0, 0, 4.8 * dpr, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 화려한 캐릭터별 공격 베기 / 강펀치 / 스타버스트 이펙트!
+    for (const fx of state.slashFx) {
+      const prog = 1 - Math.max(0, fx.life / fx.maxLife);
+      const alpha = Math.max(0, fx.life / fx.maxLife);
+      const sz = (fx.isCrit ? 28 : 18) * (0.65 + prog * 0.65) * dpr;
+      ctx.save();
+      ctx.translate(fx.x * w, fx.y * h);
+      ctx.globalAlpha = alpha;
+      if (fx.rps === 'scissors') {
+        // 가위: 네온 연두/시안 X자 쌍참격!
+        ctx.rotate(fx.ang);
+        ctx.strokeStyle = fx.isCrit ? '#ffea00' : '#76ff03';
+        ctx.shadowColor = '#76ff03';
+        ctx.shadowBlur = 12 * dpr;
+        ctx.lineWidth = (fx.isCrit ? 5 : 3.5) * dpr * alpha;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-sz, -sz * 0.65);
+        ctx.quadraticCurveTo(0, -sz * 0.15, sz, sz * 0.65);
+        ctx.moveTo(sz, -sz * 0.65);
+        ctx.quadraticCurveTo(0, -sz * 0.15, -sz, sz * 0.65);
+        ctx.stroke();
+      } else if (fx.rps === 'rock') {
+        // 바위: 불꽃 강펀치 10각 코믹 스타버스트!
+        const spikes = fx.isCrit ? 12 : 8;
+        ctx.fillStyle = fx.isCrit ? '#ffea00' : '#ff9100';
+        ctx.strokeStyle = '#ffffff';
+        ctx.shadowColor = '#ff6d00';
+        ctx.shadowBlur = 14 * dpr;
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        for (let k = 0; k < spikes * 2; k++) {
+          const r = k % 2 === 0 ? sz * 1.15 : sz * 0.48;
+          const a = (Math.PI * k) / spikes + fx.ang;
+          if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // 보: 반짝이는 스카이블루/마젠타 별빛 파동!
+        ctx.strokeStyle = fx.isCrit ? '#ff80fc' : '#40c4ff';
+        ctx.shadowColor = '#40c4ff';
+        ctx.shadowBlur = 12 * dpr;
+        ctx.lineWidth = 3 * dpr;
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 0.9, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 6; k++) {
+          const a = (Math.PI * 2 * k) / 6 + prog * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * sz * 0.4, Math.sin(a) * sz * 0.4);
+          ctx.lineTo(Math.cos(a) * sz * 1.2, Math.sin(a) * sz * 1.2);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -1452,12 +1690,46 @@
       ctx.restore();
     }
 
+    // 만세통 돌파 시 회전하는 황금빛 축하 광선!
+    if (state.goalCelebrateTimer > 0) {
+      const c = G().circle;
+      const a = Math.min(1, state.goalCelebrateTimer / 0.8) * 0.34;
+      ctx.save();
+      ctx.translate(c.x * w, c.y * h);
+      ctx.rotate(state.timeSec * 1.6);
+      for (let i = 0; i < 12; i++) {
+        ctx.rotate(Math.PI / 6);
+        ctx.fillStyle = i % 2 === 0 ? `rgba(255, 234, 0, ${a})` : `rgba(118, 255, 3, ${a * 0.7})`;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-w * 0.08, -h * 0.7);
+        ctx.lineTo(w * 0.08, -h * 0.7);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     for (const pt of state.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
       ctx.beginPath();
       ctx.arc(pt.x * w, pt.y * h, pt.r * dpr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 만세통 불꽃놀이 스파크!
+    for (const fw of state.fireworks) {
+      ctx.save();
+      const alpha = Math.max(0, fw.life / fw.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.shadowColor = fw.color;
+      ctx.shadowBlur = 10 * dpr;
+      ctx.fillStyle = fw.color;
+      ctx.beginPath();
+      ctx.arc(fw.x * w, fw.y * h, fw.r * dpr * (0.5 + alpha * 0.7), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1507,7 +1779,9 @@
   function drawManseTarget(w, h) {
     const g = G();
     const c = g.circle;
-    const nearOff = state.units.some((u) => !u.dead && u.role === 'offense' && u.y < g.triBaseY - 0.04);
+    const nearOff = state.units.some(
+      (u) => !u.dead && ((u.role === 'offense' && u.y < g.triBaseY - 0.04) || (u.counterRunner && u.exitedViaDoor && u.y < 0.34))
+    );
     const pulse = 1 + Math.sin(state.timeSec * (nearOff ? 9 : 3.5)) * (nearOff ? 0.1 : 0.05);
     ctx.save();
     ctx.shadowColor = nearOff ? '#ff5252' : '#ffd54f';
@@ -1523,9 +1797,10 @@
   }
 
   function drawDeployZone(w, h, card, role) {
+    const g = G();
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 224, 102, 0.13)';
-    ctx.strokeStyle = 'rgba(255, 215, 64, 0.6)';
+    ctx.fillStyle = 'rgba(118, 255, 3, 0.12)';
+    ctx.strokeStyle = 'rgba(118, 255, 3, 0.65)';
     ctx.lineWidth = 2 * dpr;
     if (card.type === 'spell') {
       ctx.fillRect(0.05 * w, 0.08 * h, 0.9 * w, 0.89 * h);
@@ -1543,15 +1818,31 @@
       ctx.fill('evenodd');
       ctx.setLineDash([7 * dpr, 5 * dpr]);
       ctx.stroke();
+      // 방어팀 문(입구) 역습 출격 구역 안내!
+      const zy = (g.sqBottom - 0.11) * h;
+      const zh = 0.11 * h;
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.18)';
+      ctx.strokeStyle = '#40e0ff';
+      ctx.setLineDash([5 * dpr, 4 * dpr]);
+      ctx.fillRect(g.sqLeft * w, zy, (g.sqRight - g.sqLeft) * w, zh);
+      ctx.strokeRect(g.sqLeft * w, zy, (g.sqRight - g.sqLeft) * w, zh);
+      ctx.setLineDash([]);
+      ctx.font = `900 ${Math.round(11 * dpr)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e0f7fa';
+      ctx.strokeStyle = '#042229';
+      ctx.lineWidth = 3 * dpr;
+      ctx.strokeText('⚡ 여기 배치 → 문으로 나와 바깥 우회 만세통 +1점!', w * 0.5, zy + zh * 0.54);
+      ctx.fillText('⚡ 여기 배치 → 문으로 나와 바깥 우회 만세통 +1점!', w * 0.5, zy + zh * 0.54);
     }
     ctx.restore();
   }
 
-  function drawChalkRouteArrow(w, h, startX, startY, waypoints, alpha, isBlue) {
+  function drawChalkRouteArrow(w, h, startX, startY, waypoints, alpha, isAlly, overrideColor = null) {
     if (!waypoints || !waypoints.length) return;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.strokeStyle = isBlue ? '#fff7d6' : '#ffb8b0';
+    ctx.strokeStyle = overrideColor || (isAlly ? '#dcedc8' : '#ffb8b0');
     ctx.lineWidth = 2.6 * dpr;
     ctx.setLineDash([7 * dpr, 5 * dpr]);
     ctx.lineCap = 'round';
@@ -1746,9 +2037,13 @@
         radius: u.radius,
         hopping: u.hopping,
         isIron: u.isIron,
+        counterRunner: !!u.counterRunner,
         jumpArc: r3(u.jumpArc),
         spawnDelay: r3(u.spawnDelay),
         atkAnim: r3(u.atkAnim),
+        atkAcrossLine: !!u.atkAcrossLine,
+        atkTargetX: u.atkAnim > 0 && u.atkAcrossLine ? r3(u.atkTargetX) : 0,
+        atkTargetY: u.atkAnim > 0 && u.atkAcrossLine ? r3(u.atkTargetY) : 0,
         knockTimer: r3(u.knockTimer),
         slowTimer: r3(u.slowTimer),
         rageTimer: r3(u.rageTimer),
@@ -1933,14 +2228,20 @@
         state.blueScore = msg.blueScore;
         state.redScore = msg.redScore;
         spawnGoalConfetti();
-        state.shakeTimer = 0.4;
+        state.shakeTimer = 0.48;
         state.flash = 1;
         const iScored = msg.team === 'red';
         state.flashColor = iScored ? '255,215,64' : '255,82,82';
         if (iScored) window.sfx.goal();
         else window.sfx.concede();
-        window.sfx.voice('만세!', { force: true, rate: 1.05, pitch: 1.3 });
-        showBanner(iScored ? '만세!!' : '만세 허용!', iScored ? `${msg.unitName} 만세통 돌파! +1점 👑` : '상대가 만세통을 밟았습니다!', iScored ? '#ffca28' : '#ff6e63', 2300);
+        window.sfx.voice(iScored ? '만세! 최고야!' : '만세 허용!', { force: true, rate: 1.05, pitch: 1.32 });
+        const subText = msg.customSub || `${msg.unitName || ''} 만세통 돌파! +1점 🎉👑`;
+        showBanner(
+          iScored ? '🙌 만세!! +1점!' : '만세 허용!',
+          iScored ? subText : msg.customSub ? `상대 ${msg.customSub}` : '상대가 만세통을 밟았습니다!',
+          iScored ? '#ffca28' : '#ff6e63',
+          2900
+        );
         updateScoreHUD();
       } else if (msg.kind === 'halftime') {
         state.half = 2;
@@ -2177,8 +2478,11 @@
       floatingTexts: [],
       spellZones: [],
       shockwaves: [],
+      slashFx: [],
+      fireworks: [],
       hitstopTimer: 0,
       goalFreezeTimer: 0,
+      goalCelebrateTimer: 0,
       pendingReset: false,
       blueCombo: 0,
       comboTimer: 0,
