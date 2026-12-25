@@ -608,7 +608,7 @@
     window.sfx.ironJump();
     spawnShockwave(u.x, u.y, '#ffea00', 0.19, 0.5);
     spawnDustBurst(u.x, u.y, 16, 'rgba(255, 224, 102, 0.94)', 0.18);
-    addFloatingText(u.x, u.y - 0.055, `👑암행어사! ${text}`, '#ffea00', 13.5);
+    addFloatingText(u.x, u.y - 0.055, `👑암행어사! ${text}`, '#d1c4e9', 13.5);
     sendNetEv({ t: 'ev', kind: 'amhaeng', x: u.x, y: u.y, text });
     if (u.team === 'blue' && state.mode !== 'online') aiTaunt(['앗! 목을 건넜다!! 강해졌어!! 😨', '암행어사 출두다! 문 막아!!']);
   }
@@ -746,12 +746,25 @@
   //  · 공격편: 바깥 → 오직 아래 문(입구)으로만 입장 / 목은 전용 공중 점프
   //  · 수비편(일반): 오징어 안에서만 이동
   //  · 수비편(역습): 오징어 몸통에서 문(입구)으로만 나와 바깥으로 돌아 만세통 들어가면 +1점!
+  // 만세통 진입 통로: 삼각형 꼭짓점(apex)은 분필 벽 두 개가 만나는 점이라
+  // 발 여백(FOOT_MARGIN)·벽 교차 판정에 걸려 공격편이 만세통에 영영 못 들어갔다.
+  // 원 안 + 꼭짓점 바로 아래 중앙 통로에서는 그 두 판정만 면제한다.
+  // (바깥→안 진입 규칙은 아래 역할 판정이 그대로 막으므로 문 우회 입장은 안 된다)
+  function isManseEntryZone(x, y) {
+    const apexY = window.getApexY();
+    return (
+      window.isInCircle(x, y, 1.05) ||
+      (Math.abs(x - 0.5) <= 0.06 && y >= apexY - 0.06 && y <= apexY + 0.05)
+    );
+  }
+
   function canMove(u, nx, ny) {
     if (nx < 0.02 || nx > 0.98 || ny < 0.04 || ny > 0.985) return false;
+    const manseEntry = isManseEntryZone(nx, ny) && isManseEntryZone(u.x, u.y);
     // 12개 실선 분필 벽은 발로 절대 횡단 불가 + 발 여백(FOOT_MARGIN) 유지!
-    if (window.segmentCrossesChalkWalls(u.x, u.y, nx, ny)) return false;
+    if (!manseEntry && window.segmentCrossesChalkWalls(u.x, u.y, nx, ny)) return false;
     const nextWallD = window.distToChalkWalls(nx, ny);
-    if (nextWallD < FOOT_MARGIN && nextWallD < window.distToChalkWalls(u.x, u.y)) {
+    if (!manseEntry && nextWallD < FOOT_MARGIN && nextWallD < window.distToChalkWalls(u.x, u.y)) {
       return false;
     }
     // 수비 유닛도 만세통 안에 들어가 막을 수 있다 (터치 배치·이동 모두 허용)
@@ -1318,11 +1331,11 @@
       }
 
       // 만세통 도달 (공격편 OR 문으로 나와 바깥으로 돌아온 방어팀 역습수 모두 +1점 & 화려한 승리 연출!)
-      if (u.role === 'offense' && window.isInCircle(u.x, u.y, 0.84)) {
+      if (u.role === 'offense' && window.isInCircle(u.x, u.y, 0.98)) {
         scoreGoal(u.team, u);
         break;
       }
-      if (u.role === 'defense' && u.counterRunner && u.exitedViaDoor && window.isInCircle(u.x, u.y, 0.92)) {
+      if (u.role === 'defense' && u.counterRunner && u.exitedViaDoor && window.isInCircle(u.x, u.y, 0.98)) {
         scoreGoal(u.team, u, `⚡ 방어팀 ${u.name} 바깥 우회 만세통 돌파! +1점 🎉👑`);
         break;
       }
@@ -1336,8 +1349,11 @@
       // 타깃 선택
       const offense = u.role === 'offense';
       const isRunner = offense || !!u.counterRunner;
+      // 만세통 최종 돌입 구간: 원 앞 수비와 싸우느라 멈추지 않고 그대로 밟아 득점한다
+      const finalGoalRush =
+        (offense || (u.counterRunner && u.exitedViaDoor)) && window.isInCircle(u.x, u.y, 1.45);
       let target = null;
-      if (!(isRunner && u.targetMode === 'goal_only')) {
+      if (!finalGoalRush && !(isRunner && u.targetMode === 'goal_only')) {
         const aggro = isRunner ? Math.max(0.11, u.range + 0.045) : Math.max(0.17, u.range + 0.055);
         let bestScore = 999;
         for (const foe of state.units) {
@@ -1375,6 +1391,9 @@
       if (target) {
         destX = target.x;
         destY = target.y;
+      } else if (isRunner && finalGoalRush) {
+        destX = g.circle.x;
+        destY = g.circle.y;
       } else if (isRunner) {
         const wp = u.waypoints[u.wpIdx];
         if (wp) {
@@ -1434,7 +1453,7 @@
               r: 2.4,
               life: 0.3,
               maxLife: 0.3,
-              color: 'rgba(255, 234, 0, 0.78)'
+              color: 'rgba(179, 136, 255, 0.85)'
             });
           }
           u.blockedTimer = 0;
@@ -1481,10 +1500,11 @@
     live.forEach((u, i) => {
       if (u.knockTimer > 0) return;
       const nowIn = inside(u.x, u.y);
+      const manseZone = isManseEntryZone(u.x, u.y) && isManseEntryZone(prev[i].x, prev[i].y);
       if (
         nowIn !== prev[i].in ||
-        window.segmentCrossesChalkWalls(prev[i].x, prev[i].y, u.x, u.y) ||
-        window.distToChalkWalls(u.x, u.y) < FOOT_MARGIN
+        (!manseZone && window.segmentCrossesChalkWalls(prev[i].x, prev[i].y, u.x, u.y)) ||
+        (!manseZone && window.distToChalkWalls(u.x, u.y) < FOOT_MARGIN)
       ) {
         u.x = prev[i].x;
         u.y = prev[i].y;
@@ -2262,7 +2282,7 @@
         window.sfx.ironJump();
         spawnShockwave(msg.x, msg.y, '#ffea00', 0.19, 0.5);
         spawnDustBurst(msg.x, msg.y, 16, 'rgba(255, 224, 102, 0.94)', 0.18);
-        addFloatingText(msg.x, msg.y - 0.055, `👑암행어사! ${msg.text || ''}`, '#ffea00', 13.5);
+        addFloatingText(msg.x, msg.y - 0.055, `👑암행어사! ${msg.text || ''}`, '#d1c4e9', 13.5);
       } else if (msg.kind === 'out') {
         window.sfx.lineOut();
         const mine = msg.scorer === 'red';
