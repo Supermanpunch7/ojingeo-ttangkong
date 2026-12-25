@@ -537,7 +537,7 @@
       }
       if (isBlue || state.mode === 'online') {
         window.sfx.deploy();
-        if (team === myTeam()) window.sfx.charDeployVoice(card.id);
+        if (team === myTeam() || state.mode === 'online') window.sfx.charDeployVoice(card.id);
       }
       sendNetEv({ t: 'ev', kind: 'deploy', x: pos.x, y: pos.y, cardId: card.id });
     }
@@ -694,15 +694,15 @@
       spawnShockwave(best.x, best.y, '#69f0ae', 0.11, 0.3);
       spawnDustBurst(best.x, best.y, 9, 'rgba(255, 235, 130, 0.85)', 0.14);
       addFloatingText(best.x, best.y - 0.04, '제비 스텝!', '#69f0ae', 13);
-      window.sfx.skillDash();
-      sendNetEv({ t: 'ev', kind: 'skill', skill: 'dash', x: best.x, y: best.y });
+      window.sfx.skillDash(best.cardId, best.twinIdx);
+      sendNetEv({ t: 'ev', kind: 'skill', skill: 'dash', x: best.x, y: best.y, cardId: best.cardId, twinIdx: best.twinIdx });
     } else if (best.rps === 'rock') {
       spawnShockwave(best.x, best.y, '#ffab40', 0.14, 0.36);
       spawnDustBurst(best.x, best.y, 14, 'rgba(240, 200, 145, 0.9)', 0.18);
       addFloatingText(best.x, best.y - 0.04, '어깨빵!', '#ffab40', 14);
-      window.sfx.skillSlam();
+      window.sfx.skillSlam(best.cardId, best.twinIdx);
       state.shakeTimer = Math.max(state.shakeTimer, 0.12);
-      sendNetEv({ t: 'ev', kind: 'skill', skill: 'slam', x: best.x, y: best.y });
+      sendNetEv({ t: 'ev', kind: 'skill', skill: 'slam', x: best.x, y: best.y, cardId: best.cardId, twinIdx: best.twinIdx });
       state.units.forEach((foe) => {
         if (foe.team === best.team || foe.dead || foe.neckJump) return;
         const d = Math.hypot(foe.x - best.x, foe.y - best.y);
@@ -722,8 +722,8 @@
       best.rageTimer = Math.max(best.rageTimer, 1.8);
       spawnShockwave(best.x, best.y, '#80d8ff', 0.11, 0.3);
       addFloatingText(best.x, best.y - 0.04, '연속 사격!', '#80d8ff', 13);
-      window.sfx.skillRapid();
-      sendNetEv({ t: 'ev', kind: 'skill', skill: 'rapid', x: best.x, y: best.y });
+      window.sfx.skillRapid(best.cardId, best.twinIdx);
+      sendNetEv({ t: 'ev', kind: 'skill', skill: 'rapid', x: best.x, y: best.y, cardId: best.cardId, twinIdx: best.twinIdx });
     }
     return true;
   }
@@ -928,7 +928,7 @@
     u.atkTargetY = target.y;
     if (u.projectile) {
       u.atkAcrossLine = false;
-      window.sfx.charAttack(u.cardId, false);
+      window.sfx.charAttack(u.cardId, false, u.twinIdx);
       state.projectiles.push({
         team: u.team,
         cardId: u.cardId,
@@ -949,16 +949,16 @@
     }
     const acrossLine = inside(u.x, u.y) !== inside(target.x, target.y);
     u.atkAcrossLine = acrossLine;
-    applyUnitDamage(u.team, u.rps, u.dmg, u.knockPower, u.x, u.y, target, 0, acrossLine, u.cardId);
+    applyUnitDamage(u.team, u.rps, u.dmg, u.knockPower, u.x, u.y, target, 0, acrossLine, u.cardId, u.twinIdx);
   }
 
-  function applyUnitDamage(atkTeam, atkRps, baseDmg, knockPower, srcX, srcY, victim, slowDur, pull, atkCardId = null) {
+  function applyUnitDamage(atkTeam, atkRps, baseDmg, knockPower, srcX, srcY, victim, slowDur, pull, atkCardId = null, atkTwinIdx = 0) {
     if (victim.dead) return;
     const mult = window.getRpsAdvantage(atkRps, victim.rps);
     const isCrit = mult > 1.5;
     victim.hp -= baseDmg * mult;
     if (slowDur > 0) victim.slowTimer = Math.max(victim.slowTimer, slowDur * (isCrit ? 1.4 : 1.0));
-    window.sfx.charAttack(atkCardId, isCrit);
+    window.sfx.charAttack(atkCardId, isCrit, atkTwinIdx);
     spawnAttackFx(atkRps, victim.x, victim.y, isCrit);
 
     // 깽깽이(한 발) 중 크리티컬 → 균형을 잃고 두 발이 닿아 아웃
@@ -1384,7 +1384,7 @@
             if (offense && wp.neckJumpTo !== undefined && u.hopping && !u.isIron) {
               u.neckJump = { fromX: u.x, toX: wp.neckJumpTo, t: 0, dur: 0.46 };
               if (u.wpIdx < u.waypoints.length - 1) u.wpIdx++;
-              window.sfx.skillDash();
+              window.sfx.skillDash(u.cardId, u.twinIdx);
               spawnDustBurst(u.x, u.y, 10, 'rgba(130, 225, 255, 0.9)', 0.14);
               addFloatingText(u.x, u.y - 0.04, '목 건너기!', '#80d8ff', 13);
               continue;
@@ -2142,6 +2142,13 @@
     state.redHand = snap.redHand || state.redHand;
     state.redQueue = snap.redQueue || state.redQueue;
     state.goalFreezeTimer = snap.goalFreezeTimer || 0;
+    // 게스트 공격 소리: 스냅샷 atkAnim이 새로 솟은 유닛 = 방금 공격 (cardId·twinIdx로 성별 목소리)
+    const prevAtk = new Map(state.units.map((u) => [u.uid, u.atkAnim || 0]));
+    (snap.units || []).forEach((u) => {
+      if ((prevAtk.get(u.uid) || 0) < 0.35 && (u.atkAnim || 0) > 0.6 && !u.dead) {
+        window.sfx.charAttack(u.cardId, false, u.twinIdx);
+      }
+    });
     state.units = snap.units || [];
     state.projectiles = snap.projectiles || [];
     state.spellZones = snap.spellZones || [];
@@ -2238,6 +2245,7 @@
       if (msg.kind === 'deploy') {
         spawnDustBurst(msg.x, msg.y, 10);
         window.sfx.deploy();
+        if (msg.cardId) window.sfx.charDeployVoice(msg.cardId);
       } else if (msg.kind === 'spell') {
         window.sfx.spell(msg.spellKind);
         if (msg.spellKind === 'knock_wave') {
@@ -2266,15 +2274,15 @@
         if (msg.skill === 'dash') {
           spawnShockwave(msg.x, msg.y, '#69f0ae', 0.11, 0.3);
           addFloatingText(msg.x, msg.y - 0.04, '제비 스텝!', '#69f0ae', 13);
-          window.sfx.skillDash();
+          window.sfx.skillDash(msg.cardId, msg.twinIdx);
         } else if (msg.skill === 'slam') {
           spawnShockwave(msg.x, msg.y, '#ffab40', 0.14, 0.36);
           addFloatingText(msg.x, msg.y - 0.04, '어깨빵!', '#ffab40', 14);
-          window.sfx.skillSlam();
+          window.sfx.skillSlam(msg.cardId, msg.twinIdx);
         } else {
           spawnShockwave(msg.x, msg.y, '#80d8ff', 0.11, 0.3);
           addFloatingText(msg.x, msg.y - 0.04, '연속 사격!', '#80d8ff', 13);
-          window.sfx.skillRapid();
+          window.sfx.skillRapid(msg.cardId, msg.twinIdx);
         }
       } else if (msg.kind === 'goal') {
         state.blueScore = msg.blueScore;
@@ -2885,7 +2893,7 @@
           if (isGuestOnline()) window.onlineNet.send({ t: 'emote', msg: em.dataset.msg });
           else window.onlineNet.send({ t: 'ev', kind: 'emote', msg: em.dataset.msg });
         } else if (Math.random() < 0.65) {
-          const replies = ['흥! 이번엔 내가 막는다! 😤', '깽깽이 조심해~! 😜', '천하장사 출동이다! 💪', '선 밟지 마라~! 👀'];
+          const replies = ['흥! 이번엔 내가 막는다! 😤', '깽깽이 조심해~! 😜', '장사 출동이다! 💪', '선 밟지 마라~! 👀'];
           setTimeout(() => spawnEmoteToast(replies[Math.floor(Math.random() * replies.length)], false), 700);
         }
       });

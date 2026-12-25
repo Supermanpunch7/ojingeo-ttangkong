@@ -1106,46 +1106,96 @@
       this.jing(t + 1.18, 0.85, this.sfxBus);
     }
 
-    // 캐릭터별 고유 공격 효과음 + 짧은 기합 대사!
-    charAttack(cardId, isCrit = false) {
+    // 캐릭터별 목소리 — 남녀 구성 매칭 (장사 성인 남성 가장 굵게, 소년/소녀 연령감 유지)
+    // base: 기합 기본 주파수(Hz), pitch/rate: 대사 음성, formant: 모음 공명 배율(여 > 남)
+    charVoice(cardId, twinIdx = 0) {
+      const V = {
+        cheonha: { gender: 'male', base: 95, pitch: 0.72, rate: 1.02, formant: 0.82 }, // 장사: 성인 남성, 가장 낮고 굵게
+        ttolttoli: { gender: 'male', base: 185, pitch: 1.05, rate: 1.2, formant: 1.0 }, // 똘똘: 소년
+        dolsoe: { gender: 'female', base: 255, pitch: 1.26, rate: 1.16, formant: 1.16 }, // 돌격이: 힘찬 소녀
+        nalssen: { gender: 'female', base: 300, pitch: 1.38, rate: 1.28, formant: 1.25 }, // 날쌘: 밝은 소녀
+        marble: { gender: 'female', base: 320, pitch: 1.42, rate: 1.2, formant: 1.3 } // 구슬: 가장 높고 맑게
+      };
+      if (cardId === 'twins') {
+        return twinIdx === 1
+          ? { gender: 'female', base: 285, pitch: 1.45, rate: 1.3, formant: 1.22 } // 쌍둥이 소녀
+          : { gender: 'male', base: 205, pitch: 1.15, rate: 1.26, formant: 1.05 }; // 쌍둥이 소년
+      }
+      return V[cardId] || null;
+    }
+
+    // 짧은 기합 합성 (톱니파 + 모음 포먼트 2개) — 한국어 음성 없는 기기에서도 성별 목소리가 남는다
+    grunt(t, v, isCrit = false, delay = 0) {
+      if (!v) return;
+      const c = this.ctx;
+      const dur = isCrit ? 0.17 : 0.09;
+      const o = c.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(v.base * 0.92, t + delay);
+      o.frequency.exponentialRampToValueAtTime(v.base * (isCrit ? 1.14 : 1.06), t + delay + dur * 0.55);
+      o.frequency.exponentialRampToValueAtTime(v.base * 0.88, t + delay + dur);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t + delay);
+      g.gain.linearRampToValueAtTime(isCrit ? 0.15 : 0.065, t + delay + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+      [730, 1090].forEach((ff, i) => {
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = ff * v.formant;
+        bp.Q.value = 2.6;
+        const fg = c.createGain();
+        fg.gain.value = i === 0 ? 0.9 : 0.55;
+        o.connect(bp);
+        bp.connect(fg);
+        fg.connect(g);
+      });
+      g.connect(this.out(this.sfxBus, 0.08, 0));
+      o.start(t + delay);
+      o.stop(t + delay + dur + 0.05);
+    }
+
+    // 캐릭터별 고유 공격 효과음 + 성별 매칭 기합/대사!
+    charAttack(cardId, isCrit = false, twinIdx = 0) {
       this.init();
       if (!this.ok()) return;
       const t = this.now();
       if (t - this.lastPunch < 0.055) return;
       this.lastPunch = t;
+      const v = this.charVoice(cardId, twinIdx);
+      this.grunt(t, v, isCrit);
 
       if (cardId === 'nalssen') {
-        // 날쌘: 날카로운 가위 쉭-삭!
+        // 날쌘(소녀): 날카로운 가위 쉭-삭!
         this.noise(t, { dur: 0.08, vol: isCrit ? 0.24 : 0.16, freq: 3200, sweepTo: 7200, q: 2.2 });
         this.osc(t, { type: 'sawtooth', freq: 1150, slideTo: 520, slideDur: 0.07, dur: 0.09, vol: 0.16 });
-        if (isCrit) this.voice('쉭! 비켜!', { rate: 1.25, pitch: 1.3 });
+        if (isCrit) this.voice('쉭! 비켜!', { rate: v.rate, pitch: v.pitch });
       } else if (cardId === 'twins') {
-        // 쌍둥: 경쾌한 2연타 딱딱!
+        // 쌍둥이: 경쾌한 2연타 딱딱! (기합은 때린 쪽 성별)
         this.woodblock(t, 1280, 0.22);
         this.woodblock(t + 0.055, 1620, 0.24);
-        if (isCrit) this.voice('얍얍!', { rate: 1.28, pitch: 1.4 });
+        if (isCrit) this.voice('얍얍!', { rate: v.rate, pitch: v.pitch });
       } else if (cardId === 'cheonha') {
-        // 장사: 묵직한 강펀치 쾅!
+        // 장사(성인 남성): 묵직한 강펀치 쾅!
         this.buk(t, isCrit ? 1.15 : 0.85, this.sfxBus);
         this.osc(t, { type: 'triangle', freq: 150, slideTo: 42, slideDur: 0.13, dur: 0.16, vol: 0.34 });
         if (isCrit) {
           this.retroBrass(t + 0.02, ROOTS.C, 0.18, 0.85, false, this.sfxBus);
-          this.voice('이야압!', { rate: 1.1, pitch: 0.85 });
+          this.voice('이야압!', { rate: v.rate, pitch: v.pitch });
         }
       } else if (cardId === 'dolsoe') {
-        // 돌쇠: 쿵-쾅 돌진 박치기!
+        // 돌격이(소녀): 쿵-쾅 돌진 박치기!
         this.retroKick(t, 1.05, this.sfxBus);
         this.osc(t + 0.03, { type: 'sawtooth', freq: 120, slideTo: 48, slideDur: 0.14, dur: 0.18, vol: 0.26 });
-        if (isCrit) this.voice('밀어붙여!', { rate: 1.12, pitch: 0.9 });
+        if (isCrit) this.voice('밀어붙여!', { rate: v.rate, pitch: v.pitch });
       } else if (cardId === 'ttolttoli') {
-        // 똘똘: 새총 핑~탁!
+        // 똘똘(소년): 새총 핑~탁!
         this.osc(t, { type: 'triangle', freq: 420, slideTo: 1320, slideDur: 0.08, dur: 0.11, vol: 0.2 });
-        if (isCrit) this.voice('받아라!', { rate: 1.22, pitch: 1.22 });
+        if (isCrit) this.voice('받아라!', { rate: v.rate, pitch: v.pitch });
       } else if (cardId === 'marble') {
-        // 구슬: 영롱한 왕구슬 챙~팡!
+        // 구슬(소녀): 영롱한 왕구슬 챙~팡!
         this.retroBell(t, N.E6, 0.16, 0.95, this.sfxBus, 0);
         this.retroBell(t + 0.04, N.C6, 0.2, 0.85, this.sfxBus, 0.2);
-        if (isCrit) this.voice('왕구슬!', { rate: 1.18, pitch: 1.18 });
+        if (isCrit) this.voice('왕구슬!', { rate: v.rate, pitch: v.pitch });
       } else {
         this.punch(isCrit);
       }
@@ -1155,17 +1205,30 @@
       }
     }
 
-    charDeployVoice(cardId) {
+    charDeployVoice(cardId, twinIdx = null) {
       const lines = {
-        nalssen: { t: '가자!', r: 1.22, p: 1.25 },
-        cheonha: { t: '비켜라!', r: 1.06, p: 0.85 },
-        ttolttoli: { t: '조준!', r: 1.18, p: 1.2 },
-        dolsoe: { t: '돌격!', r: 1.08, p: 0.88 },
-        twins: { t: '같이 가!', r: 1.25, p: 1.38 },
-        marble: { t: '구슬 슛!', r: 1.16, p: 1.15 }
+        nalssen: '가자!',
+        cheonha: '비켜라!',
+        ttolttoli: '조준!',
+        dolsoe: '돌격!',
+        twins: '같이 가!',
+        marble: '구슬 슛!'
       };
-      const pick = lines[cardId];
-      if (pick) this.voice(pick.t, { rate: pick.r, pitch: pick.p });
+      const text = lines[cardId];
+      if (!text) return;
+      this.init();
+      if (this.ok()) {
+        const t = this.now();
+        if (cardId === 'twins' && twinIdx === null) {
+          // 쌍둥이 같이 등장: 소년→소녀 기합 차례로
+          this.grunt(t, this.charVoice('twins', 0), true);
+          this.grunt(t, this.charVoice('twins', 1), true, 0.09);
+        } else {
+          this.grunt(t, this.charVoice(cardId, twinIdx || 0), true);
+        }
+      }
+      const v = this.charVoice(cardId, twinIdx === null ? 1 : twinIdx);
+      if (v) this.voice(text, { rate: v.rate, pitch: cardId === 'twins' && twinIdx === null ? 1.3 : v.pitch });
     }
 
     concede() {
@@ -1237,29 +1300,32 @@
       this.noise(t, { dur: 0.03, vol: 0.05, type: 'lowpass', freq: 650, pan });
     }
 
-    skillDash() {
+    skillDash(cardId = null, twinIdx = 0) {
       this.init();
       if (!this.ok()) return;
       const t = this.now();
+      this.grunt(t, this.charVoice(cardId, twinIdx), true);
       this.noise(t, { dur: 0.2, vol: 0.22, freq: 900, sweepTo: 4800, q: 1.4, rev: 0.2 });
       this.gayageum(t + 0.02, N.G5, 0.2, 0.7, this.sfxBus);
       this.gayageum(t + 0.07, N.A5, 0.24, 0.75, this.sfxBus);
     }
 
-    skillSlam() {
+    skillSlam(cardId = null, twinIdx = 0) {
       this.init();
       if (!this.ok()) return;
       const t = this.now();
+      this.grunt(t, this.charVoice(cardId, twinIdx), true);
       this.buk(t, 1.0, this.sfxBus);
       this.osc(t, { freq: 145, slideTo: 34, slideDur: 0.22, dur: 0.35, vol: 0.65, rev: 0.25 });
       this.noise(t, { dur: 0.24, vol: 0.35, type: 'lowpass', freq: 1100, sweepTo: 260, rev: 0.2 });
       this.kkwaeng(t + 0.02, 0.65, false, this.sfxBus);
     }
 
-    skillRapid() {
+    skillRapid(cardId = null, twinIdx = 0) {
       this.init();
       if (!this.ok()) return;
       const t = this.now();
+      this.grunt(t, this.charVoice(cardId, twinIdx), true);
       [0, 0.06, 0.12].forEach((dt, i) => {
         this.osc(t + dt, { type: 'triangle', freq: 340 + i * 140, slideTo: 1180 + i * 180, slideDur: 0.045, dur: 0.07, vol: 0.15 });
       });
