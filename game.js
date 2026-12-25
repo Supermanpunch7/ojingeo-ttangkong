@@ -308,18 +308,20 @@
 
   function projectOutside(x, y) {
     if (!inside(x, y) && window.distToChalkWalls(x, y) >= 0.022) return { x, y };
+    // 위쪽 투영은 만세통/위쪽 탭일 때만 (몸통 탭이 위로 멀리 튀지 않게)
     const dirs = [
       [-1, 0],
       [1, 0],
       [0, 1]
     ];
+    if (y < window.getApexY()) dirs.push([0, -1]);
     let best = null;
     let bestD = 9;
     for (const [dx, dy] of dirs) {
       for (let s = 0.004; s < 1; s += 0.004) {
         const px = x + dx * s;
         const py = y + dy * s;
-        if (px < 0.03 || px > 0.97 || py > 0.97) break;
+        if (px < 0.03 || px > 0.97 || py < 0.03 || py > 0.97) break;
         if (!inside(px, py) && window.distToChalkWalls(px, py) >= 0.022) {
           if (s < bestD) {
             bestD = s;
@@ -365,8 +367,9 @@
       return { x: clamp(rawX, 0.05, 0.95), y: clamp(rawY, 0.08, 0.97), counterRunner: false };
     }
     if (roleOf(team) === 'offense') {
-      const p = projectOutside(clamp(rawX, 0.04, 0.96), clamp(rawY, 0.55, 0.975));
-      return { x: clamp(p.x, 0.035, 0.965), y: clamp(p.y, 0.55, 0.975), counterRunner: false };
+      // 공격편 배치는 아래뿐 아니라 위·양옆까지 — 오징어 안쪽만 빼고 바깥 전부 가능
+      const p = projectOutside(clamp(rawX, 0.04, 0.96), clamp(rawY, 0.06, 0.975));
+      return { x: clamp(p.x, 0.035, 0.965), y: clamp(p.y, 0.06, 0.975), counterRunner: false };
     }
     const g = G();
     if (isDefenseCounterZone(rawX, rawY)) {
@@ -415,7 +418,12 @@
     const opp = (v) => (left ? 1 - v : v);
     const outerX = sx(0.075);
     const oppOuterX = opp(0.075);
-    if ((left && x > g.sqLeft - 0.03) || (!left && x < g.sqRight + 0.03)) {
+    // 위쪽 바깥에 배치한 공격편: 같은 쪽 바깥마당으로 빠져 목 높이까지 내려온 뒤 정통 동선 합류
+    // (만세통으로 바로 들어가지는 못함 — 진입은 목 건너기+문(입구)뿐)
+    if (y < g.waistY - 0.02) {
+      pts.push({ x: outerX, y: clamp(y, 0.07, g.waistY) });
+      pts.push({ x: outerX, y: g.waistY });
+    } else if ((left && x > g.sqLeft - 0.03) || (!left && x < g.sqRight + 0.03)) {
       pts.push({ x: outerX, y: Math.max(y, g.sqBottom + 0.04) });
     }
     if (y > 0.62) pts.push({ x: outerX, y: 0.62 });
@@ -1350,8 +1358,10 @@
       const offense = u.role === 'offense';
       const isRunner = offense || !!u.counterRunner;
       // 만세통 최종 돌입 구간: 원 앞 수비와 싸우느라 멈추지 않고 그대로 밟아 득점한다
+      // 위쪽 바깥에 배치한 공격편은 원 근처라도 바로 돌입하지 않고 바깥 동선으로 돌아간다
       const finalGoalRush =
-        (offense || (u.counterRunner && u.exitedViaDoor)) && window.isInCircle(u.x, u.y, 1.45);
+        ((offense && inside(u.x, u.y)) || (u.counterRunner && u.exitedViaDoor)) &&
+        window.isInCircle(u.x, u.y, 1.45);
       let target = null;
       if (!finalGoalRush && !(isRunner && u.targetMode === 'goal_only')) {
         const aggro = isRunner ? Math.max(0.11, u.range + 0.045) : Math.max(0.17, u.range + 0.055);
@@ -1876,9 +1886,10 @@
       ctx.rect(0, 0, w, h);
       window.traceCourtPath(ctx, w, h);
       ctx.clip('evenodd');
-      ctx.fillRect(0.03 * w, 0.55 * h, 0.94 * w, 0.43 * h);
+      // 오징어 안쪽만 빼고 위·양옆·아래 바깥 전부 배치 가능
+      ctx.fillRect(0.03 * w, 0.03 * h, 0.94 * w, 0.95 * h);
       ctx.setLineDash([7 * dpr, 5 * dpr]);
-      ctx.strokeRect(0.03 * w, 0.55 * h, 0.94 * w, 0.43 * h);
+      ctx.strokeRect(0.03 * w, 0.03 * h, 0.94 * w, 0.95 * h);
     } else {
       ctx.beginPath();
       window.traceCourtPath(ctx, w, h);

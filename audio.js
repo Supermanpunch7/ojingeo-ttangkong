@@ -1112,7 +1112,7 @@
       const V = {
         cheonha: { gender: 'male', base: 95, pitch: 0.72, rate: 1.02, formant: 0.82 }, // 장사: 성인 남성, 가장 낮고 굵게
         ttolttoli: { gender: 'male', base: 185, pitch: 1.05, rate: 1.2, formant: 1.0 }, // 똘똘: 소년
-        dolsoe: { gender: 'female', base: 255, pitch: 1.26, rate: 1.16, formant: 1.16 }, // 돌격이: 힘찬 소녀
+        dolsoe: { gender: 'female', base: 255, pitch: 1.26, rate: 1.16, formant: 1.16 }, // 멜빵바지: 힘찬 소녀
         nalssen: { gender: 'female', base: 300, pitch: 1.38, rate: 1.28, formant: 1.25 }, // 날쌘: 밝은 소녀
         marble: { gender: 'female', base: 320, pitch: 1.42, rate: 1.2, formant: 1.3 } // 구슬: 가장 높고 맑게
       };
@@ -1183,7 +1183,7 @@
           this.voice('이야압!', { rate: v.rate, pitch: v.pitch });
         }
       } else if (cardId === 'dolsoe') {
-        // 돌격이(소녀): 쿵-쾅 돌진 박치기!
+        // 멜빵바지(소녀): 쿵-쾅 돌진 박치기!
         this.retroKick(t, 1.05, this.sfxBus);
         this.osc(t + 0.03, { type: 'sawtooth', freq: 120, slideTo: 48, slideDur: 0.14, dur: 0.18, vol: 0.26 });
         if (isCrit) this.voice('밀어붙여!', { rate: v.rate, pitch: v.pitch });
