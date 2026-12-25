@@ -159,11 +159,136 @@
     showUpdateToast('✅ 앱 설치 완료! 이제 GitHub 커밋마다 자동 업그레이드됩니다!');
   });
 
+
+  // ── 버전 누르면 업데이트 내용 보기 ──
+  const CHANGELOG_FALLBACK = [
+    { date: '최신', text: 'UI 퀄리티 업 · 물약 대신 흙먼지 스킬 · 돌풍 스턴+넘어트리기 · 쌍둥이 이름 · 묵 캐릭(장사/돌쇠) 개성 분리 · 게이지 충전 조금 천천히 · 버전 누르면 업데이트 내용 보기' },
+    { date: 'v1.4.8', text: '80년대 향수 BGM·만세 축하 노래, 연두/빨강 머리띠, 발 선 불가침·손만 공격, 방어팀 문 출격 바깥 우회 +1점' },
+    { date: 'v1.4.7', text: '4자리 WSS 즉시 매칭, 오징어→땅콩 선공 쟁탈, PWA 자동 업그레이드 및 버전 자동 배포' }
+  ];
+  let changelogLoading = false;
+
+  function ensureChangelogModal() {
+    let backdrop = document.getElementById('ojt-changelog-modal');
+    if (backdrop) return backdrop;
+    backdrop = document.createElement('div');
+    backdrop.id = 'ojt-changelog-modal';
+    backdrop.className = 'ojt-changelog-backdrop hidden';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-label', '업데이트 내용');
+
+    const card = document.createElement('div');
+    card.className = 'ojt-changelog-card';
+
+    const head = document.createElement('div');
+    head.className = 'ojt-changelog-head';
+    const title = document.createElement('div');
+    title.className = 'ojt-changelog-title';
+    title.textContent = '업데이트 내용';
+    const ver = document.createElement('span');
+    ver.className = 'ojt-changelog-ver';
+    ver.textContent = CURRENT_VERSION;
+    title.appendChild(ver);
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'ojt-changelog-close';
+    closeBtn.textContent = '닫기';
+    closeBtn.addEventListener('click', closeChangelog);
+    head.appendChild(title);
+    head.appendChild(closeBtn);
+
+    const list = document.createElement('div');
+    list.className = 'ojt-changelog-list';
+    list.id = 'ojt-changelog-list';
+
+    const foot = document.createElement('div');
+    foot.className = 'ojt-changelog-foot';
+    const note = document.createElement('span');
+    note.textContent = '새 버전은 자동 업그레이드돼요.';
+    const checkBtn = document.createElement('button');
+    checkBtn.type = 'button';
+    checkBtn.className = 'ojt-changelog-check';
+    checkBtn.textContent = '최신 확인';
+    checkBtn.addEventListener('click', () => checkNow(true));
+    foot.appendChild(note);
+    foot.appendChild(checkBtn);
+
+    card.appendChild(head);
+    card.appendChild(list);
+    card.appendChild(foot);
+    backdrop.appendChild(card);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeChangelog();
+    });
+    document.body.appendChild(backdrop);
+    return backdrop;
+  }
+
+  function renderChangelog(items) {
+    const list = document.getElementById('ojt-changelog-list');
+    if (!list) return;
+    list.textContent = '';
+    items.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'ojt-changelog-row';
+      const date = document.createElement('span');
+      date.className = 'ojt-changelog-date';
+      date.textContent = item.date;
+      const text = document.createElement('span');
+      text.className = 'ojt-changelog-text';
+      text.textContent = item.text;
+      row.appendChild(date);
+      row.appendChild(text);
+      list.appendChild(row);
+    });
+  }
+
+  function closeChangelog() {
+    const backdrop = document.getElementById('ojt-changelog-modal');
+    if (backdrop) backdrop.classList.add('hidden');
+  }
+
+  async function openChangelog() {
+    const backdrop = ensureChangelogModal();
+    backdrop.classList.remove('hidden');
+    if (changelogLoading) return;
+    changelogLoading = true;
+    renderChangelog([{ date: '…', text: '업데이트 내용을 불러오는 중…' }]);
+    try {
+      const res = await fetch(
+        'https://api.github.com/repos/Supermanpunch7/ojingeo-ttangkong/commits?per_page=12',
+        { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }
+      );
+      if (!res.ok) throw new Error('github ' + res.status);
+      const commits = await res.json();
+      if (!Array.isArray(commits) || !commits.length) throw new Error('empty');
+      renderChangelog(
+        commits.map((c) => {
+          const rawDate = c && c.commit && c.commit.author && c.commit.author.date;
+          const d = rawDate ? new Date(rawDate) : null;
+          const date = d && !Number.isNaN(d.getTime()) ? `${d.getMonth() + 1}/${d.getDate()}` : '';
+          const msg = ((c && c.commit && c.commit.message) || '').split('\n')[0].trim();
+          return { date, text: msg || '업데이트' };
+        })
+      );
+    } catch (e) {
+      // 오프라인/실패 시 내장 최신 릴리즈 문구
+      renderChangelog(CHANGELOG_FALLBACK);
+    } finally {
+      changelogLoading = false;
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeChangelog();
+  });
+
   document.addEventListener('DOMContentLoaded', () => {
     updateVersionBadges();
     setupInstallBtn();
+    // 버전 배지/알약 누르면 업데이트 내용 모달
     document.querySelectorAll('[data-version-check]').forEach((el) => {
-      el.addEventListener('click', () => checkNow(true));
+      el.addEventListener('click', openChangelog);
     });
     setTimeout(() => checkNow(false), 1200);
   });
@@ -187,6 +312,7 @@
     version: CURRENT_VERSION,
     build: CURRENT_BUILD,
     checkNow,
+    openChangelog,
     applyPendingIfIdle: () => {
       if (pendingRemote && !isMatchActive()) applyUpgrade(pendingRemote);
     }

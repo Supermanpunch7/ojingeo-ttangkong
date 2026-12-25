@@ -499,6 +499,8 @@
           knockTimer: 0,
           knockByTeam: null,
           slowTimer: 0,
+          stunTimer: 0,
+          blindTimer: 0,
           rageTimer: 0,
           hopping: role === 'offense',
           isIron: false,
@@ -542,8 +544,9 @@
     sendNetEv({ t: 'ev', kind: 'spell', spellKind: card.spellKind, x, y });
     if (card.spellKind === 'knock_wave') {
       state.spellZones.push({ kind: 'knock_wave', team, x, y, r: card.radius, life: 0.55, maxLife: 0.55 });
-      spawnDustBurst(x, y, 24, 'rgba(225, 194, 145, 0.9)', 0.22);
-      addFloatingText(x, y - 0.03, '흙먼지 돌풍!', '#ffe082', 15);
+      spawnDustBurst(x, y, 28, 'rgba(225, 194, 145, 0.9)', 0.24);
+      spawnShockwave(x, y, '#ffe082', card.radius, 0.45);
+      addFloatingText(x, y - 0.03, '돌풍! 스턴!', '#ffe082', 15);
       state.shakeTimer = Math.max(state.shakeTimer, 0.12);
       state.units.forEach((u) => {
         if (u.team === team || u.dead || u.spawnDelay > 0 || u.neckJump) return;
@@ -560,14 +563,18 @@
           u.ky += ny * impulse * 0.85;
           u.knockTimer = 0.5;
           u.knockByTeam = team;
+          // 바람에 넘어져 스턴 (이동·공격 정지)
+          u.stunTimer = Math.max(u.stunTimer || 0, 0.9);
         }
       });
-    } else if (card.spellKind === 'rage') {
-      state.spellZones.push({ kind: 'rage', team, x, y, r: card.radius, life: card.duration, maxLife: card.duration });
-      addFloatingText(x, y - 0.03, '🥜땅콩물약! 광폭 가속!', '#ff80fc', 15);
+    } else if (card.spellKind === 'dust_cloud') {
+      state.spellZones.push({ kind: 'dust_cloud', team, x, y, r: card.radius, life: card.duration, maxLife: card.duration });
+      spawnDustBurst(x, y, 26, 'rgba(200, 169, 122, 0.95)', 0.2);
+      addFloatingText(x, y - 0.03, '흙먼지! 눈 가리기!', '#e8d3a8', 15);
       state.units.forEach((u) => {
-        if (u.team === team && !u.dead && Math.hypot(u.x - x, u.y - y) <= card.radius + 0.03) {
-          u.rageTimer = card.duration;
+        if (u.team !== team && !u.dead && Math.hypot(u.x - x, u.y - y) <= card.radius + u.radius) {
+          u.slowTimer = Math.max(u.slowTimer, 1.6);
+          u.blindTimer = Math.max(u.blindTimer || 0, 1.6);
         }
       });
     }
@@ -793,6 +800,11 @@
         playCard('red', dust.idx, danger.x, danger.y);
         return;
       }
+      const dustCloud = hand.find((i) => i.card.id === 'peanutrage');
+      if (dustCloud && cluster >= 2) {
+        playCard('red', dustCloud.idx, danger.x, danger.y);
+        return;
+      }
       const covered = defenders.some(
         (d) => Math.hypot(d.x - danger.x, d.y - danger.y) < 0.15 && window.getRpsAdvantage(d.rps, danger.rps) > 1.5
       );
@@ -852,13 +864,22 @@
     const defenders = state.units.filter((u) => alive(u) && u.team === 'blue');
     const attackers = state.units.filter((u) => alive(u) && u.team === 'red' && u.spawnDelay <= 0 && !u.neckJump);
     const strong = attackers.filter((a) => a.isIron);
-    const rage = hand.find((i) => i.card.id === 'peanutrage');
-    const rageGroup = strong.length >= 1 ? strong : attackers;
-    if (rage && (strong.length >= 1 || attackers.length >= 2)) {
-      const cx = rageGroup.reduce((s, a) => s + a.x, 0) / rageGroup.length;
-      const cy = rageGroup.reduce((s, a) => s + a.y, 0) / rageGroup.length;
-      playCard('red', rage.idx, cx, cy);
-      return;
+    // 흙먼지: 아군이 아니라 상대 수비 무집단에 던져 둔화+눈 가리기
+    const dustCloud = hand.find((i) => i.card.id === 'peanutrage');
+    if (dustCloud && defenders.length >= 1 && (strong.length >= 1 || attackers.length >= 2)) {
+      let bestDef = null;
+      let bestCluster = 0;
+      for (const d of defenders) {
+        const c = defenders.filter((o) => Math.hypot(o.x - d.x, o.y - d.y) < 0.13).length;
+        if (c > bestCluster) {
+          bestCluster = c;
+          bestDef = d;
+        }
+      }
+      if (bestDef && (bestCluster >= 2 || strong.length >= 1)) {
+        playCard('red', dustCloud.idx, bestDef.x, bestDef.y);
+        return;
+      }
     }
     const dust = hand.find((i) => i.card.id === 'dustlog');
     if (dust) {
@@ -891,6 +912,7 @@
 
   // ───────────── 전투 (발은 선 뒤에 고정, 손만 넘겨서 공격 가능!) ─────────────
   function performAttack(u, target) {
+    if (u.stunTimer > 0 || u.blindTimer > 0) return;
     u.atkCooldown = u.atkInterval / (u.rageTimer > 0 ? 1.42 : u.isIron ? 1.15 : 1.0);
     u.atkAnim = 1.0;
     u.atkTargetX = target.x;
@@ -1162,7 +1184,8 @@
     }
 
     // 2. 엘릭서
-    const baseRegen = (1 / 1.55) * state.elixirRate;
+    // 게이지 충전 조금 천천히 (초당 0.645 -> 0.541, 약 16% 느림) — 선수 플레이에 집중
+    const baseRegen = (1 / 1.85) * state.elixirRate;
     const prevBlueElixir = state.blueElixir;
     state.blueElixir = Math.min(10, state.blueElixir + baseRegen * (roleOf('blue') === 'offense' ? 1.2 : 1) * dt);
     state.redElixir = Math.min(10, state.redElixir + baseRegen * (roleOf('red') === 'offense' ? 1.2 : 1) * dt);
@@ -1180,10 +1203,11 @@
     for (let i = state.spellZones.length - 1; i >= 0; i--) {
       const sz = state.spellZones[i];
       sz.life -= dt;
-      if (sz.kind === 'rage') {
+      if (sz.kind === 'dust_cloud') {
         state.units.forEach((u) => {
-          if (u.team === sz.team && !u.dead && Math.hypot(u.x - sz.x, u.y - sz.y) <= sz.r) {
-            u.rageTimer = Math.max(u.rageTimer, 0.5);
+          if (u.team !== sz.team && !u.dead && Math.hypot(u.x - sz.x, u.y - sz.y) <= sz.r) {
+            u.slowTimer = Math.max(u.slowTimer, 0.5);
+            u.blindTimer = Math.max(u.blindTimer || 0, 0.5);
           }
         });
       }
@@ -1199,6 +1223,8 @@
       if (u.routeAlpha > 0) u.routeAlpha = Math.max(0, u.routeAlpha - dt);
       if (u.dashCooldown > 0) u.dashCooldown = Math.max(0, u.dashCooldown - dt);
       if (u.slowTimer > 0) u.slowTimer = Math.max(0, u.slowTimer - dt);
+      if (u.stunTimer > 0) u.stunTimer = Math.max(0, u.stunTimer - dt);
+      if (u.blindTimer > 0) u.blindTimer = Math.max(0, u.blindTimer - dt);
       if (u.rageTimer > 0) u.rageTimer = Math.max(0, u.rageTimer - dt);
       if (u.ignoreTimer > 0) u.ignoreTimer = Math.max(0, u.ignoreTimer - dt);
       if (u.atkAnim > 0) u.atkAnim = Math.max(0, u.atkAnim - dt * 3.8);
@@ -1269,6 +1295,13 @@
         continue;
       }
 
+      // 돌풍 스턴: 넘어진 동안 이동·공격 정지
+      if (u.stunTimer > 0) {
+        u.vx = 0;
+        u.vy = 0;
+        continue;
+      }
+
       // 방어팀 역습수가 문(입구)을 통해 바깥마당으로 나간 순간 기록!
       if (u.counterRunner && !u.exitedViaDoor && !inside(u.x, u.y) && u.y > g.sqBottom) {
         u.exitedViaDoor = true;
@@ -1313,7 +1346,7 @@
         }
       }
 
-      u.atkCooldown = Math.max(0, u.atkCooldown - dt);
+      if (!(u.blindTimer > 0)) u.atkCooldown = Math.max(0, u.atkCooldown - dt);
       if (target) {
         const d = Math.hypot(target.x - u.x, target.y - u.y);
         // 발은 선 뒤에 고정한 채, 선 반대편 상대에게 손만 뻗어 공격 가능!
@@ -1507,8 +1540,13 @@
     for (const sz of state.spellZones) {
       ctx.save();
       const alpha = Math.min(1, sz.life / 0.4) * 0.36;
-      ctx.fillStyle = sz.kind === 'rage' ? `rgba(224, 64, 251, ${alpha})` : `rgba(235, 200, 145, ${alpha * 1.4})`;
-      ctx.strokeStyle = sz.kind === 'rage' ? '#ff80fc' : '#ffe082';
+      ctx.fillStyle =
+        sz.kind === 'dust_cloud'
+          ? `rgba(185, 143, 87, ${alpha * 1.5})`
+          : sz.kind === 'rage'
+            ? `rgba(224, 64, 251, ${alpha})`
+            : `rgba(235, 200, 145, ${alpha * 1.4})`;
+      ctx.strokeStyle = sz.kind === 'dust_cloud' ? '#c8a97a' : sz.kind === 'rage' ? '#ff80fc' : '#ffe082';
       ctx.lineWidth = 2.5 * dpr;
       ctx.beginPath();
       ctx.arc(sz.x * w, sz.y * h, sz.r * w, 0, Math.PI * 2);
@@ -1529,7 +1567,7 @@
           const p = resolveDeploy(me, card, state.pointer.nx, state.pointer.ny);
           if (card.type === 'spell') {
             ctx.save();
-            ctx.fillStyle = 'rgba(224, 64, 251, 0.22)';
+            ctx.fillStyle = card.spellKind === 'dust_cloud' ? 'rgba(185, 143, 87, 0.3)' : 'rgba(255, 224, 130, 0.25)';
             ctx.strokeStyle = '#ffea00';
             ctx.lineWidth = 2.5 * dpr;
             ctx.beginPath();
@@ -2046,6 +2084,8 @@
         atkTargetY: u.atkAnim > 0 && u.atkAcrossLine ? r3(u.atkTargetY) : 0,
         knockTimer: r3(u.knockTimer),
         slowTimer: r3(u.slowTimer),
+        stunTimer: r3(u.stunTimer || 0),
+        blindTimer: r3(u.blindTimer || 0),
         rageTimer: r3(u.rageTimer),
         dashCooldown: r3(u.dashCooldown),
         twinIdx: u.twinIdx,
@@ -2192,9 +2232,12 @@
       } else if (msg.kind === 'spell') {
         window.sfx.spell(msg.spellKind);
         if (msg.spellKind === 'knock_wave') {
-          spawnDustBurst(msg.x, msg.y, 24, 'rgba(225, 194, 145, 0.9)', 0.22);
-          addFloatingText(msg.x, msg.y - 0.03, '흙먼지 돌풍!', '#ffe082', 15);
+          spawnDustBurst(msg.x, msg.y, 28, 'rgba(225, 194, 145, 0.9)', 0.24);
+          addFloatingText(msg.x, msg.y - 0.03, '돌풍! 스턴!', '#ffe082', 15);
           state.shakeTimer = Math.max(state.shakeTimer, 0.12);
+        } else if (msg.spellKind === 'dust_cloud') {
+          spawnDustBurst(msg.x, msg.y, 26, 'rgba(200, 169, 122, 0.95)', 0.2);
+          addFloatingText(msg.x, msg.y - 0.03, '흙먼지! 눈 가리기!', '#e8d3a8', 15);
         } else {
           addFloatingText(msg.x, msg.y - 0.03, '🥜땅콩물약! 광폭 가속!', '#ff80fc', 15);
         }
