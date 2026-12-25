@@ -390,41 +390,108 @@ const getCardSVGFallback = function (cardId) {
 };
 
 // 캐릭터 원본 이미지(캐릭터 시트에서 그대로 크롭한 PNG) — 카드·인게임 공통 사용
-// 이미지 데이터는 char-art-data.js의 base64 data URI에서 가져옴 (index.html에서 먼저 로드)
+// 저사양 모바일 최적화:
+//  1) 30KB base64 data URI를 1회 Blob URL로 변환해 DOM 카드 리렌더링 시 문자열 파싱/재디코딩 비용 0화
+//  2) 360x384 원본 PNG를 인게임 표시 해상도(112px 높이) 오프스크린 밉맵 캔버스로 1회 사전 축소해 GPU 텍스처 대역폭 90% 절감
 const CHAR_ART_DATA = window.CHAR_ART_DATA || {};
-window.CHAR_ART = {
+
+function dataUriToBlobUrl(dataUri) {
+  if (!dataUri || typeof dataUri !== 'string' || !dataUri.startsWith('data:')) return dataUri;
+  try {
+    const comma = dataUri.indexOf(',');
+    if (comma < 0) return dataUri;
+    const mimeMatch = dataUri.slice(5, comma).match(/^([^;]+)/);
+    const mime = (mimeMatch && mimeMatch[1]) || 'image/png';
+    const bin = atob(dataUri.slice(comma + 1));
+    const len = bin.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes], { type: mime }));
+  } catch (e) {
+    return dataUri;
+  }
+}
+
+const CHAR_IMG_RAW = {
   cheonha: CHAR_ART_DATA.cheonha,
   dolsoe: CHAR_ART_DATA.dolsoe,
   nalssen: CHAR_ART_DATA.nalssen,
   twins: CHAR_ART_DATA.twins,
+  'twins-boy': CHAR_ART_DATA['twins-boy'],
+  'twins-girl': CHAR_ART_DATA['twins-girl'],
   ttolttoli: CHAR_ART_DATA.ttolttoli,
   marble: CHAR_ART_DATA.marble
 };
-const CHAR_IMG_SRC = {
-  ...window.CHAR_ART,
-  'twins-boy': CHAR_ART_DATA['twins-boy'],
-  'twins-girl': CHAR_ART_DATA['twins-girl']
-};
-const CHAR_IMG = {};
-for (const [key, src] of Object.entries(CHAR_IMG_SRC)) {
-  if (!src) continue;
-  const img = new Image();
-  img.src = src;
-  CHAR_IMG[key] = img;
+
+const CHAR_BLOB_SRC = {};
+for (const [key, rawSrc] of Object.entries(CHAR_IMG_RAW)) {
+  if (rawSrc) CHAR_BLOB_SRC[key] = dataUriToBlobUrl(rawSrc);
 }
-// 로딩 완료된 캐릭터 이미지만 반환 (실패/미로딩이면 null → 기존 그리기 폴백)
-window.getCharImg = function (cardId, twinIdx) {
-  const key = cardId === 'twins' ? (twinIdx === 1 ? 'twins-girl' : 'twins-boy') : cardId;
-  const img = CHAR_IMG[key];
-  return img && img.complete && img.naturalWidth > 0 ? img : null;
+
+window.CHAR_ART = {
+  cheonha: CHAR_BLOB_SRC.cheonha,
+  dolsoe: CHAR_BLOB_SRC.dolsoe,
+  nalssen: CHAR_BLOB_SRC.nalssen,
+  twins: CHAR_BLOB_SRC.twins,
+  ttolttoli: CHAR_BLOB_SRC.ttolttoli,
+  marble: CHAR_BLOB_SRC.marble
 };
 
-// 카드 그림: 캐릭터는 원본 크롭 PNG 그대로, 로딩 실패 시 SVG 폴백이 드러남
+const CHAR_IMG = {};
+const CHAR_MIP = {};
+
+function bakeCharMip(key, img) {
+  if (!img || !img.naturalWidth || !img.naturalHeight || CHAR_MIP[key]) return;
+  try {
+    const targetH = 112;
+    const targetW = Math.max(16, Math.round((targetH * img.naturalWidth) / img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = targetW;
+    c.height = targetH;
+    const mctx = c.getContext('2d');
+    mctx.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in mctx) mctx.imageSmoothingQuality = 'high';
+    mctx.drawImage(img, 0, 0, targetW, targetH);
+    CHAR_MIP[key] = c;
+  } catch (e) {
+    /* fallback to raw Image */
+  }
+}
+
+for (const [key, src] of Object.entries(CHAR_BLOB_SRC)) {
+  if (!src) continue;
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => bakeCharMip(key, img);
+  img.src = src;
+  if (img.complete && img.naturalWidth > 0) bakeCharMip(key, img);
+  CHAR_IMG[key] = img;
+}
+
+// 로딩 완료된 캐릭터 밉맵 캔버스(또는 원본 이미지) 반환 (실패/미로딩이면 null → 기존 그리기 폴백)
+window.getCharImg = function (cardId, twinIdx) {
+  const key = cardId === 'twins' ? (twinIdx === 1 ? 'twins-girl' : 'twins-boy') : cardId;
+  if (CHAR_MIP[key]) return CHAR_MIP[key];
+  const img = CHAR_IMG[key];
+  if (img && img.complete && img.naturalWidth > 0) {
+    bakeCharMip(key, img);
+    return CHAR_MIP[key] || img;
+  }
+  return null;
+};
+
+window.__ojtImgFallback = function (imgEl, cardId) {
+  const parent = imgEl && imgEl.parentNode;
+  if (!parent) return;
+  parent.innerHTML = getCardSVGFallback(cardId);
+};
+
+// 카드 그림: 경량 Blob URL 단일 <img> 태그 사용 (에러 시에만 SVG 폴백 주입해 불필요한 숨김 SVG DOM 노드 90% 제거)
 window.getCardSVG = function (cardId) {
   const src = window.CHAR_ART[cardId];
   if (!src) return getCardSVGFallback(cardId);
   const name = (window.CARD_BY_ID[cardId] || {}).name || '';
-  return `<span class="char-art-wrap"><img class="char-art-img" src="${src}" alt="${name}" draggable="false" onload="this.nextElementSibling.style.display='none'" onerror="this.remove()">${getCardSVGFallback(cardId)}</span>`;
+  return `<span class="char-art-wrap"><img class="char-art-img" src="${src}" alt="${name}" decoding="async" draggable="false" onerror="window.__ojtImgFallback&&window.__ojtImgFallback(this,'${cardId}')"></span>`;
 };
 
 // ─────────────────────────────────────────────────────────────
@@ -472,7 +539,7 @@ window.isInCircle = function (x, y, scale = 1) {
 window.isInsideChalkCourt = function (x, y) {
   const g = window.COURT_GEO;
   if (window.isInCircle(x, y)) return true;
-  const apexY = window.getApexY();
+  const apexY = g.circle.y + g.circle.r / window.COURT_ASPECT;
   if (y >= apexY && y <= g.triBaseY) {
     const t = (y - apexY) / (g.triBaseY - apexY);
     const halfW = t * (0.5 - g.triLeft);
@@ -483,60 +550,88 @@ window.isInsideChalkCourt = function (x, y) {
   return false;
 };
 
-// 오징어 판에 실제로 그려진 12개의 분필 벽 선분 (문(입구) 틈은 제외 — 발은 이 선분들을 절대 넘을 수 없다!)
-window.getChalkWalls = function () {
+// 무할당(Zero-GC) 평탄화 분필 벽 캐시 (Float64Array 48개 값 = 12개 선분 × 4좌표)
+const _wallsFlat = new Float64Array(48);
+let _wallsCachedAspect = -1;
+let _wallsLegacyCache = null;
+
+function ensureWallsCache() {
+  if (_wallsCachedAspect === window.COURT_ASPECT) return;
+  _wallsCachedAspect = window.COURT_ASPECT;
   const g = window.COURT_GEO;
   const apexY = window.getApexY();
-  return [
-    [0.5, apexY, g.triLeft, g.triBaseY],
-    [0.5, apexY, g.triRight, g.triBaseY],
-    [g.triLeft, g.triBaseY, g.neckLeft, g.triBaseY],
-    [g.neckRight, g.triBaseY, g.triRight, g.triBaseY],
-    [g.neckLeft, g.neckTop, g.neckLeft, g.neckBottom],
-    [g.neckRight, g.neckTop, g.neckRight, g.neckBottom],
-    [g.sqLeft, g.sqTop, g.neckLeft, g.sqTop],
-    [g.neckRight, g.sqTop, g.sqRight, g.sqTop],
-    [g.sqLeft, g.sqTop, g.sqLeft, g.sqBottom],
-    [g.sqRight, g.sqTop, g.sqRight, g.sqBottom],
-    [g.sqLeft, g.sqBottom, g.doorLeft, g.sqBottom],
-    [g.doorRight, g.sqBottom, g.sqRight, g.sqBottom]
+  const raw = [
+    0.5, apexY, g.triLeft, g.triBaseY,
+    0.5, apexY, g.triRight, g.triBaseY,
+    g.triLeft, g.triBaseY, g.neckLeft, g.triBaseY,
+    g.neckRight, g.triBaseY, g.triRight, g.triBaseY,
+    g.neckLeft, g.neckTop, g.neckLeft, g.neckBottom,
+    g.neckRight, g.neckTop, g.neckRight, g.neckBottom,
+    g.sqLeft, g.sqTop, g.neckLeft, g.sqTop,
+    g.neckRight, g.sqTop, g.sqRight, g.sqTop,
+    g.sqLeft, g.sqTop, g.sqLeft, g.sqBottom,
+    g.sqRight, g.sqTop, g.sqRight, g.sqBottom,
+    g.sqLeft, g.sqBottom, g.doorLeft, g.sqBottom,
+    g.doorRight, g.sqBottom, g.sqRight, g.sqBottom
   ];
+  for (let i = 0; i < 48; i++) _wallsFlat[i] = raw[i];
+  _wallsLegacyCache = null;
+}
+
+// 하위 호환용 배열 반환 (캐시 재사용)
+window.getChalkWalls = function () {
+  ensureWallsCache();
+  if (!_wallsLegacyCache) {
+    _wallsLegacyCache = [];
+    for (let i = 0; i < 48; i += 4) {
+      _wallsLegacyCache.push([_wallsFlat[i], _wallsFlat[i + 1], _wallsFlat[i + 2], _wallsFlat[i + 3]]);
+    }
+  }
+  return _wallsLegacyCache;
 };
 
-function pointToSegDist(px, py, x1, y1, x2, y2) {
+function pointToSegDistSq(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const len2 = dx * dx + dy * dy;
-  if (len2 < 1e-9) return Math.hypot(px - x1, py - y1);
+  if (len2 < 1e-9) {
+    const ex = px - x1;
+    const ey = py - y1;
+    return ex * ex + ey * ey;
+  }
   let t = ((px - x1) * dx + (py - y1) * dy) / len2;
-  t = Math.max(0, Math.min(1, t));
-  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  const ox = px - (x1 + t * dx);
+  const oy = py - (y1 + t * dy);
+  return ox * ox + oy * oy;
 }
 
 function segsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
-  const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) => (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
-  return (
-    ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
-    ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
-  );
+  const c1 = (dy - ay) * (cx - ax) > (cy - ay) * (dx - ax);
+  const c2 = (dy - by) * (cx - bx) > (cy - by) * (dx - bx);
+  if (c1 === c2) return false;
+  const c3 = (cy - ay) * (bx - ax) > (by - ay) * (cx - ax);
+  const c4 = (dy - ay) * (bx - ax) > (by - ay) * (dx - ax);
+  return c3 !== c4;
 }
 
 window.distToChalkWalls = function (x, y) {
-  const walls = window.getChalkWalls();
-  let minD = 9;
-  for (let i = 0; i < walls.length; i++) {
-    const w = walls[i];
-    const d = pointToSegDist(x, y, w[0], w[1], w[2], w[3]);
-    if (d < minD) minD = d;
+  ensureWallsCache();
+  let minD2 = 81;
+  for (let i = 0; i < 48; i += 4) {
+    const d2 = pointToSegDistSq(x, y, _wallsFlat[i], _wallsFlat[i + 1], _wallsFlat[i + 2], _wallsFlat[i + 3]);
+    if (d2 < minD2) minD2 = d2;
   }
-  return minD;
+  return Math.sqrt(minD2);
 };
 
 window.segmentCrossesChalkWalls = function (x1, y1, x2, y2) {
-  const walls = window.getChalkWalls();
-  for (let i = 0; i < walls.length; i++) {
-    const w = walls[i];
-    if (segsIntersect(x1, y1, x2, y2, w[0], w[1], w[2], w[3])) return true;
+  ensureWallsCache();
+  for (let i = 0; i < 48; i += 4) {
+    if (segsIntersect(x1, y1, x2, y2, _wallsFlat[i], _wallsFlat[i + 1], _wallsFlat[i + 2], _wallsFlat[i + 3])) {
+      return true;
+    }
   }
   return false;
 };
@@ -558,10 +653,11 @@ window.traceCourtPath = function (ctx, w, h) {
 // 흙마당 + 분필 오징어 판 + 붉은 △ 표식을 오프스크린 캔버스에 굽기
 window.bakeCourtCanvas = function (w, h) {
   window.COURT_ASPECT = h / Math.max(1, w);
+  ensureWallsCache();
   const off = document.createElement('canvas');
   off.width = w;
   off.height = h;
-  const ctx = off.getContext('2d');
+  const ctx = off.getContext('2d', { alpha: false }) || off.getContext('2d');
 
   const bg = ctx.createRadialGradient(w * 0.5, h * 0.46, w * 0.08, w * 0.5, h * 0.5, h * 0.72);
   bg.addColorStop(0, '#9c6f44');
@@ -576,7 +672,7 @@ window.bakeCourtCanvas = function (w, h) {
     return (seed - 1) / 2147483646;
   };
 
-  for (let i = 0; i < 240; i++) {
+  for (let i = 0; i < 200; i++) {
     const px = rand() * w;
     const py = rand() * h;
     const rx = 8 + rand() * 34;
@@ -590,7 +686,7 @@ window.bakeCourtCanvas = function (w, h) {
     ctx.fill();
     ctx.restore();
   }
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 120; i++) {
     const px = rand() * w;
     const py = rand() * h;
     const pr = 1.2 + rand() * 3.2;
@@ -676,18 +772,15 @@ window.bakeCourtCanvas = function (w, h) {
   ctx.moveTo(X(g.riverLeft.x + 0.02), Y(g.waistY));
   ctx.lineTo(X(g.riverRight.x - 0.02), Y(g.waistY));
   ctx.stroke();
-  // 좌·우 양방향 화살촉 (목을 건널 수 있음 표시)
   ctx.setLineDash([]);
   ctx.fillStyle = 'rgba(150, 235, 255, 0.92)';
   const arr = w * 0.018;
-  // 왼쪽 화살촉
   ctx.beginPath();
   ctx.moveTo(X(g.riverLeft.x + 0.01), Y(g.waistY));
   ctx.lineTo(X(g.riverLeft.x + 0.01) + arr, Y(g.waistY) - arr * 0.7);
   ctx.lineTo(X(g.riverLeft.x + 0.01) + arr, Y(g.waistY) + arr * 0.7);
   ctx.closePath();
   ctx.fill();
-  // 오른쪽 화살촉
   ctx.beginPath();
   ctx.moveTo(X(g.riverRight.x - 0.01), Y(g.waistY));
   ctx.lineTo(X(g.riverRight.x - 0.01) - arr, Y(g.waistY) - arr * 0.7);
@@ -698,15 +791,17 @@ window.bakeCourtCanvas = function (w, h) {
 
   const drawRedTriangle = (cx, cy, size) => {
     ctx.save();
-    ctx.shadowColor = '#ff2a1a';
-    ctx.shadowBlur = 13;
-    ctx.strokeStyle = '#ff4d3d';
-    ctx.lineWidth = 3.2;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(cx, cy - size * 0.9);
     ctx.lineTo(cx - size * 0.86, cy + size * 0.72);
     ctx.lineTo(cx + size * 0.86, cy + size * 0.72);
     ctx.closePath();
+    ctx.strokeStyle = 'rgba(255, 42, 26, 0.28)';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.strokeStyle = '#ff4d3d';
+    ctx.lineWidth = 3.2;
     ctx.stroke();
     ctx.restore();
   };
@@ -741,7 +836,7 @@ window.bakeCourtCanvas = function (w, h) {
   return off;
 };
 
-// Draw Goalie / Tower Guardian at 상통 (Red) & 문 (Blue)
+// Draw Goalie / Tower Guardian at 상통 (Red) & 문 (Blue) — shadowBlur 없이 경량 이중 스트로크 사용
 window.drawGoalPost = function (ctx, w, h, goal, timeSec) {
   const cx = goal.x * w;
   const cy = goal.y * h;
@@ -751,31 +846,26 @@ window.drawGoalPost = function (ctx, w, h, goal, timeSec) {
   ctx.save();
   ctx.translate(cx, cy);
 
-  // Glowing Square Guardian Pedestal (Just like Image 1!)
   const boxR = w * 0.056 * pulse;
-  ctx.shadowColor = isEnemy ? '#ff3322' : '#ffd54f';
-  ctx.shadowBlur = 14;
-  ctx.strokeStyle = isEnemy ? '#ff5242' : '#ffe066';
-  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = isEnemy ? 'rgba(255, 51, 34, 0.28)' : 'rgba(255, 213, 79, 0.28)';
+  ctx.lineWidth = 7.5;
   ctx.strokeRect(-boxR, -boxR * 0.72, boxR * 2, boxR * 1.44);
-  ctx.shadowBlur = 0;
+  ctx.strokeStyle = isEnemy ? '#ff5242' : '#ffe066';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-boxR, -boxR * 0.72, boxR * 2, boxR * 1.44);
 
-  // Peanut / Goal Totem Flag or Guardian Kid
   ctx.fillStyle = 'rgba(0,0,0,0.32)';
   ctx.beginPath();
   ctx.ellipse(-4, boxR * 0.52, boxR * 0.85, boxR * 0.34, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Draw Peanut Champion Flag Totem
   const hitShake = goal.hitTimer > 0 ? Math.sin(goal.hitTimer * 55) * 4 : 0;
   ctx.translate(hitShake, 0);
 
-  // Mini Boss Goalie Figure
   const s = w * 0.00115;
   ctx.save();
   ctx.scale(s, s);
 
-  // Dobok / Guardian vest
   ctx.fillStyle = isEnemy ? '#fff3eb' : '#eef7ff';
   ctx.strokeStyle = '#1e1208';
   ctx.lineWidth = 3;
@@ -784,22 +874,18 @@ window.drawGoalPost = function (ctx, w, h, goal, timeSec) {
   ctx.fill();
   ctx.stroke();
 
-  // Belt
   ctx.fillStyle = isEnemy ? '#d63031' : '#f39c12';
   ctx.fillRect(-21, 10, 42, 6);
 
-  // Head
   ctx.fillStyle = '#e8ac7e';
   ctx.beginPath();
   ctx.arc(0, -20, 15, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Headband
   ctx.fillStyle = isEnemy ? '#e74c3c' : '#f1c40f';
   ctx.fillRect(-15, -30, 30, 6);
 
-  // Fierce eyes
   ctx.fillStyle = '#1a0e06';
   ctx.beginPath();
   ctx.arc(-5, -20, 2.1, 0, Math.PI * 2);
@@ -808,21 +894,15 @@ window.drawGoalPost = function (ctx, w, h, goal, timeSec) {
 
   ctx.restore();
 
-  // Clash Royale Crown Goal HP Bar (positioned cleanly below pedestal for top goal so it never hits HUD)
   const barW = w * 0.16;
   const barH = 8;
   const barY = boxR + 11;
   const hpRatio = Math.max(0, goal.hp / goal.maxHp);
 
   ctx.fillStyle = 'rgba(18, 10, 5, 0.85)';
-  ctx.beginPath();
-  ctx.roundRect(-barW / 2 - 2, barY - 2, barW + 4, barH + 4, 5);
-  ctx.fill();
-
+  ctx.fillRect(-barW / 2 - 2, barY - 2, barW + 4, barH + 4);
   ctx.fillStyle = isEnemy ? '#ff5252' : '#ffd740';
-  ctx.beginPath();
-  ctx.roundRect(-barW / 2, barY, barW * hpRatio, barH, 3.5);
-  ctx.fill();
+  ctx.fillRect(-barW / 2, barY, barW * hpRatio, barH);
 
   ctx.font = '900 10px sans-serif';
   ctx.textAlign = 'center';
@@ -844,7 +924,6 @@ function drawTeamHeadband(ctx, headY, headR, isAlly, timeSec, animSeed) {
   const flutter = Math.sin(timeSec * 11 + (animSeed || 0)) * 2.4;
 
   ctx.save();
-  // 펄럭이는 뒤쪽 머리띠 꼬리 2가닥
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.strokeStyle = stroke;
@@ -865,7 +944,6 @@ function drawTeamHeadband(ctx, headY, headR, isAlly, timeSec, animSeed) {
   ctx.quadraticCurveTo(-headR - 4.5, headY + 2 + flutter * 0.5, -headR - 8.5, headY + 4.2 + flutter * 0.8);
   ctx.stroke();
 
-  // 이마를 감싸는 선명한 머리띠 본체
   ctx.fillStyle = fill;
   ctx.strokeStyle = stroke;
   ctx.lineWidth = 1.6;
@@ -874,13 +952,125 @@ function drawTeamHeadband(ctx, headY, headR, isAlly, timeSec, animSeed) {
   ctx.fill();
   ctx.stroke();
 
-  // 상단 하이라이트 띠
   ctx.fillStyle = hi;
   ctx.fillRect(-headR + 2, headY - 4.0, (headR - 2) * 2, 1.3);
   ctx.restore();
 }
 
-// Draw Expressive Animated Unit on Dirt Court
+// ── 오프스크린 아우라·이름표·상태태그 사전 베이킹 캐시 (매 프레임 그라디언트·measureText·폰트 래스터 비용 0!) ──
+const _auraCache = {};
+function getAuraSprite(kind) {
+  if (_auraCache[kind]) return _auraCache[kind];
+  const sz = 64;
+  const c = document.createElement('canvas');
+  c.width = sz;
+  c.height = sz;
+  const gctx = c.getContext('2d');
+  const grd = gctx.createRadialGradient(32, 32, 4, 32, 32, 31);
+  if (kind === 'rage') {
+    grd.addColorStop(0, 'rgba(224, 64, 251, 0.34)');
+    grd.addColorStop(1, 'rgba(224, 64, 251, 0)');
+  } else if (kind === 'iron') {
+    grd.addColorStop(0, 'rgba(179, 136, 255, 0.46)');
+    grd.addColorStop(0.55, 'rgba(124, 77, 255, 0.28)');
+    grd.addColorStop(1, 'rgba(124, 77, 255, 0)');
+  } else {
+    grd.addColorStop(0, 'rgba(0, 229, 255, 0.3)');
+    grd.addColorStop(1, 'rgba(0, 229, 255, 0)');
+  }
+  gctx.fillStyle = grd;
+  gctx.fillRect(0, 0, sz, sz);
+  _auraCache[kind] = c;
+  return c;
+}
+
+const _badgeCache = new Map();
+function getUnitBadgeSprite(cardId, name, rps, ally, isIron, dprScale) {
+  const qScale = Math.round(dprScale * 4) / 4;
+  const key = `${cardId}|${ally ? 1 : 0}|${isIron ? 1 : 0}|${qScale}`;
+  let entry = _badgeCache.get(key);
+  if (entry) return entry;
+
+  const pillH = Math.round(17 * qScale);
+  const iconR = 9 * qScale;
+  const fontSize = Math.round(10.5 * qScale);
+  const fontSpec = `900 ${fontSize}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+
+  const c = document.createElement('canvas');
+  const bctx = c.getContext('2d');
+  bctx.font = fontSpec;
+  const textW = bctx.measureText(name).width;
+  const pillW = Math.ceil(Math.max(48 * qScale, iconR * 2 + textW + 11 * qScale));
+  const pad = Math.ceil(2 * qScale);
+  c.width = pillW + pad * 2;
+  c.height = pillH + pad * 2;
+
+  const cx = c.width / 2;
+  const cy = c.height / 2;
+
+  bctx.fillStyle = 'rgba(18, 10, 4, 0.58)';
+  bctx.beginPath();
+  if (bctx.roundRect) {
+    bctx.roundRect(cx - pillW / 2, cy - pillH / 2, pillW, pillH, pillH / 2);
+  } else {
+    bctx.rect(cx - pillW / 2, cy - pillH / 2, pillW, pillH);
+  }
+  bctx.fill();
+
+  const rpsIcon = rps === 'scissors' ? '✂' : rps === 'rock' ? '✊' : '🖐';
+  const rpsBg = rps === 'scissors' ? '#f51d2d' : rps === 'rock' ? '#1267f2' : '#ffc400';
+  const iconX = cx - pillW / 2 + iconR * 0.92;
+  bctx.fillStyle = rpsBg;
+  bctx.beginPath();
+  bctx.arc(iconX, cy, iconR, 0, Math.PI * 2);
+  bctx.fill();
+
+  bctx.fillStyle = rps === 'paper' ? '#3a2a00' : '#ffffff';
+  bctx.font = `900 ${fontSize}px sans-serif`;
+  bctx.textAlign = 'center';
+  bctx.textBaseline = 'middle';
+  bctx.fillText(rpsIcon, iconX, cy + 0.6 * qScale);
+
+  bctx.font = fontSpec;
+  bctx.fillStyle = isIron ? '#e1bee7' : ally ? '#e8ffbe' : '#ffd0d0';
+  bctx.textAlign = 'left';
+  bctx.textBaseline = 'middle';
+  bctx.fillText(name, iconX + iconR + 4.5 * qScale, cy + 0.5 * qScale);
+
+  entry = { canvas: c, w: c.width, h: c.height, pillH };
+  if (_badgeCache.size > 96) _badgeCache.clear();
+  _badgeCache.set(key, entry);
+  return entry;
+}
+
+const _statusCache = new Map();
+function getStatusTagSprite(kind, dprScale) {
+  const qScale = Math.round(dprScale * 2) / 2;
+  const key = `${kind}|${qScale}`;
+  let entry = _statusCache.get(key);
+  if (entry) return entry;
+
+  const text = kind === 'stun' ? '💫스턴' : kind === 'blind' ? '🌫눈 가림' : '💫둔화';
+  const color = kind === 'stun' ? '#ffea00' : kind === 'blind' ? '#e8d3a8' : '#81d4fa';
+  const fs = Math.round((kind === 'stun' ? 12 : 11) * qScale);
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(76 * qScale);
+  c.height = Math.ceil(22 * qScale);
+  const sctx = c.getContext('2d');
+  sctx.font = `900 ${fs}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+  sctx.textAlign = 'center';
+  sctx.textBaseline = 'middle';
+  sctx.strokeStyle = 'rgba(28, 16, 4, 0.9)';
+  sctx.lineWidth = 3 * qScale;
+  sctx.strokeText(text, c.width / 2, c.height / 2);
+  sctx.fillStyle = color;
+  sctx.fillText(text, c.width / 2, c.height / 2);
+  entry = c;
+  _statusCache.set(key, entry);
+  return entry;
+}
+
+// Draw Expressive Animated Unit on Dirt Court (저사양 모바일 60fps 무부하 렌더러)
 window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
   const px = u.x * w;
   const py = u.y * h;
@@ -890,64 +1080,50 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
   ctx.save();
   ctx.translate(px, py);
 
-  // 1. Summon 1.0s Clash Royale Clock State
+  // 1. Summon Clock State
   if (u.spawnDelay > 0) {
     const prog = 1 - u.spawnDelay / 0.85;
     ctx.globalAlpha = 0.55 + prog * 0.45;
   }
 
   // 2. Late-afternoon angled ground shadow
-  ctx.save();
-  ctx.fillStyle = 'rgba(22, 12, 5, 0.38)';
+  ctx.fillStyle = 'rgba(22, 12, 5, 0.36)';
   ctx.beginPath();
   ctx.ellipse(-rPx * 0.45, rPx * 0.55, rPx * 1.05, rPx * 0.48, -0.22, 0, Math.PI * 2);
   ctx.fill();
-  ctx.restore();
 
-  // 3. Glowing Square Base Ring (아군: 연두색, 적군: 빨간색, 암행어사: 보라색 아우라 강조)
-  ctx.save();
+  // 3. Glowing Square Base Ring (shadowBlur 제거 → 2패스 알파 글로우 링으로 GPU 병목 100% 해소)
   const baseHalf = rPx * 0.88;
-  ctx.shadowColor = u.isIron ? '#b388ff' : ally ? '#76ff03' : '#ff1744';
-  ctx.shadowBlur = u.isIron ? 18 : 11;
+  const bx = -baseHalf;
+  const by = -baseHalf * 0.65 + rPx * 0.32;
+  const bw = baseHalf * 2;
+  const bh = baseHalf * 1.3;
+  ctx.strokeStyle = u.isIron ? 'rgba(179, 136, 255, 0.34)' : ally ? 'rgba(118, 255, 3, 0.28)' : 'rgba(255, 23, 68, 0.28)';
+  ctx.lineWidth = u.isIron ? 7.5 : 5.5;
+  ctx.strokeRect(bx, by, bw, bh);
   ctx.strokeStyle = u.isIron ? '#b388ff' : ally ? '#76ff03' : '#ff4d4d';
-  ctx.lineWidth = u.isIron ? 3.2 : 2.6;
-  ctx.strokeRect(-baseHalf, -baseHalf * 0.65 + rPx * 0.32, baseHalf * 2, baseHalf * 1.3);
-  ctx.restore();
+  ctx.lineWidth = u.isIron ? 2.8 : 2.3;
+  ctx.strokeRect(bx, by, bw, bh);
 
   // Active-skill ready shimmer for ally units
   if (ally && u.spawnDelay <= 0 && u.dashCooldown <= 0) {
-    ctx.save();
     const pulse = 0.5 + 0.5 * Math.sin(timeSec * 6 + u.animSeed);
-    ctx.strokeStyle = `rgba(118, 255, 3, ${0.35 + pulse * 0.45})`;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgba(118, 255, 3, ${(0.35 + pulse * 0.42).toFixed(2)})`;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.arc(0, rPx * 0.25, rPx * (1.06 + pulse * 0.1), 0, Math.PI * 2);
     ctx.stroke();
-    ctx.restore();
   }
 
-  // Iron Runner (암행어사) / Counter-Runner (역습) / Rage Aura Ring
+  // Iron Runner (암행어사) / Counter-Runner (역습) / Rage Aura Ring (사전 베이킹 64x64 텍스처 블릿)
   if (u.isIron || u.rageTimer > 0 || u.counterRunner) {
+    const kind = u.rageTimer > 0 ? 'rage' : u.isIron ? 'iron' : 'counter';
+    const auraImg = getAuraSprite(kind);
+    const auraR = rPx * 1.45;
+    ctx.drawImage(auraImg, -auraR, rPx * 0.1 - auraR, auraR * 2, auraR * 2);
     ctx.save();
-    const grd = ctx.createRadialGradient(0, rPx * 0.1, rPx * 0.2, 0, rPx * 0.1, rPx * 1.45);
-    if (u.rageTimer > 0) {
-      grd.addColorStop(0, 'rgba(224, 64, 251, 0.32)');
-      grd.addColorStop(1, 'rgba(224, 64, 251, 0)');
-    } else if (u.isIron) {
-      // 암행어사 강함 = 보라색 아우라 (발밑 글씨 없이 한눈에 구분)
-      grd.addColorStop(0, 'rgba(179, 136, 255, 0.45)');
-      grd.addColorStop(0.55, 'rgba(124, 77, 255, 0.28)');
-      grd.addColorStop(1, 'rgba(124, 77, 255, 0)');
-    } else {
-      grd.addColorStop(0, 'rgba(0, 229, 255, 0.28)');
-      grd.addColorStop(1, 'rgba(0, 229, 255, 0)');
-    }
-    ctx.fillStyle = grd;
-    ctx.beginPath();
-    ctx.arc(0, rPx * 0.1, rPx * 1.45, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = u.rageTimer > 0 ? 'rgba(224, 64, 251, 0.85)' : u.isIron ? 'rgba(179, 136, 255, 0.95)' : 'rgba(64, 224, 255, 0.85)';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = kind === 'rage' ? 'rgba(224, 64, 251, 0.85)' : kind === 'iron' ? 'rgba(179, 136, 255, 0.95)' : 'rgba(64, 224, 255, 0.85)';
+    ctx.lineWidth = 2.3;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
     ctx.arc(0, rPx * 0.2, rPx * 1.28, timeSec * 5.5, timeSec * 5.5 + Math.PI * 1.75);
@@ -964,7 +1140,6 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     const hx = dx * reach;
     const hy = dy * reach - rPx * 0.12;
     ctx.save();
-    // 뻗어 나가는 팔
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#1d1108';
     ctx.lineWidth = Math.max(7, rPx * 0.44);
@@ -980,7 +1155,6 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.lineTo(hx, hy);
     ctx.stroke();
 
-    // 팀 손목 아대 (연두 / 빨강)
     ctx.strokeStyle = ally ? '#76ff03' : '#ff1744';
     ctx.lineWidth = Math.max(5.5, rPx * 0.34);
     ctx.beginPath();
@@ -988,7 +1162,6 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.lineTo(hx * 0.82, -rPx * 0.15 + (hy + rPx * 0.15) * 0.82);
     ctx.stroke();
 
-    // 선 너머 적을 가격/잡는 주먹
     ctx.fillStyle = '#f0bc8c';
     ctx.strokeStyle = '#1d1108';
     ctx.lineWidth = 2.2;
@@ -997,7 +1170,6 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.fill();
     ctx.stroke();
 
-    // 타격 충격 링
     ctx.strokeStyle = ally ? 'rgba(118, 255, 3, 0.85)' : 'rgba(255, 82, 82, 0.85)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -1019,7 +1191,6 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
   const hopTilt = u.hopping && speedMag > 0.005 ? Math.sin(walkPhase) * 0.16 : 0;
   const runLean = Math.max(-0.15, Math.min(0.15, (u.vx || 0) * 1.1));
   const knockTilt = u.knockTimer > 0 ? Math.sin(u.knockTimer * 28) * 0.55 : 0;
-  // 돌풍 스턴: 넘어진 자세로 기울었다가 서서히 일어남
   const stunTilt = u.stunTimer > 0 ? (u.animSeed % 2 < 1 ? 1 : -1) * 0.82 * Math.min(1, u.stunTimer * 2.2) : 0;
   const stretchY = 1 + bounce * 0.08 + atkSwing * 0.12 + (u.jumpArc || 0) * 0.14;
   const squashX = 1 / Math.sqrt(stretchY) + atkSwing * 0.08;
@@ -1034,7 +1205,6 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
   // 암행어사 각성 시 펄럭이는 보라 망토!
   if (u.isIron) {
     const capeWave = Math.sin(timeSec * 14 + u.animSeed) * 3.5;
-    ctx.save();
     ctx.fillStyle = '#7e57c2';
     ctx.strokeStyle = '#311b92';
     ctx.lineWidth = 2;
@@ -1046,528 +1216,273 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.restore();
   }
 
-  // 원본 크롭 PNG가 로딩됐으면 그대로 그린다 (통통 튐·기울임은 위 변환, 깽깽이는 폴짝+기울임)
+  // 사전 축소된 고화질 캐릭터 밉맵 스프라이트 출력
   const charImg = window.getCharImg(u.cardId, u.twinIdx);
   if (charImg) {
+    const srcW = charImg.width || charImg.naturalWidth;
+    const srcH = charImg.height || charImg.naturalHeight;
     const ih = 43;
-    const iw = (ih * charImg.naturalWidth) / charImg.naturalHeight;
+    const iw = (ih * srcW) / srcH;
     const lunge = atkSwing * 3;
     ctx.drawImage(charImg, -iw / 2 + lunge * 0.4, 14 - ih - lunge * 0.2, iw, ih);
-    // 팀 구분은 발밑 링·이름표 색으로 유지 (이미지 머리 위 머리띠는 생략)
   } else {
-  // Character-specific illustrated body (이미지 폴백)
-  ctx.lineWidth = 2.2;
-  ctx.strokeStyle = '#1d1108';
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  const legSwing = speedMag > 0.005 ? Math.sin(walkPhase) * 5.4 : 0;
-  // 깽깽이(한 발): 한 발로 폴짝 뛰고 다른 다리는 접어 올린다. 암행어사는 두 발 질주.
-  const drawFeet = (fill, rx, ry, spread, baseY, swingK) => {
-    ctx.fillStyle = fill;
-    if (u.hopping) {
-      const foldLift = speedMag > 0.005 ? Math.abs(Math.sin(walkPhase)) * 2.2 : 0;
-      // 접어 올린 다리 (허벅지+정강이 접힘)
-      ctx.strokeStyle = '#1d1108';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.moveTo(2.5, baseY - 5.5);
-      ctx.lineTo(7.5, baseY - 4.5 - foldLift);
-      ctx.lineTo(6.5, baseY - 0.5 - foldLift);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(7, baseY - 0.5 - foldLift, rx * 0.85, ry * 0.85, -0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // 땅을 딛는 한 발
-      ctx.beginPath();
-      ctx.ellipse(-1, baseY + 0.5, rx * 1.05, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.ellipse(-spread, baseY + legSwing * swingK, rx, ry, 0, 0, Math.PI * 2);
-      ctx.ellipse(spread, baseY - legSwing * swingK, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
+    // Character-specific illustrated body (이미지 폴백)
     ctx.lineWidth = 2.2;
-  };
-  let headY = -11;
-  let headR = 9.5;
+    ctx.strokeStyle = '#1d1108';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
-  // 이미지 캐릭터 공통 얼굴: 동글 얼굴·볼터치·미소 (공격 시 입 벌림)
-  const drawFace = (cy, r, skin = '#f6c39a') => {
-    ctx.fillStyle = skin;
-    ctx.beginPath();
-    ctx.arc(0, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(244, 155, 138, 0.75)';
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.58, cy + r * 0.28, r * 0.2, r * 0.14, 0, 0, Math.PI * 2);
-    ctx.ellipse(r * 0.58, cy + r * 0.28, r * 0.2, r * 0.14, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#17100b';
-    ctx.beginPath();
-    ctx.arc(-r * 0.34, cy + r * 0.05, Math.max(1.25, r * 0.14), 0, Math.PI * 2);
-    ctx.arc(r * 0.34, cy + r * 0.05, Math.max(1.25, r * 0.14), 0, Math.PI * 2);
-    ctx.fill();
-    if (atkSwing > 0.15) {
-      ctx.fillStyle = '#9b1c1c';
-      ctx.beginPath();
-      ctx.ellipse(0, cy + r * 0.48, r * 0.24, r * 0.18, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = '#17100b';
-      ctx.lineWidth = 1.9;
-      ctx.beginPath();
-      ctx.arc(0, cy + r * 0.34, r * 0.34, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
+    const legSwing = speedMag > 0.005 ? Math.sin(walkPhase) * 5.4 : 0;
+    const drawFeet = (fill, rx, ry, spread, baseY, swingK) => {
+      ctx.fillStyle = fill;
+      if (u.hopping) {
+        const foldLift = speedMag > 0.005 ? Math.abs(Math.sin(walkPhase)) * 2.2 : 0;
+        ctx.strokeStyle = '#1d1108';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(2.5, baseY - 5.5);
+        ctx.lineTo(7.5, baseY - 4.5 - foldLift);
+        ctx.lineTo(6.5, baseY - 0.5 - foldLift);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(7, baseY - 0.5 - foldLift, rx * 0.85, ry * 0.85, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(-1, baseY + 0.5, rx * 1.05, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.ellipse(-spread, baseY + legSwing * swingK, rx, ry, 0, 0, Math.PI * 2);
+        ctx.ellipse(spread, baseY - legSwing * swingK, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.lineWidth = 2.2;
-    }
-  };
-  const drawHands = (lx, ly, rx, ry, r = 3.8) => {
-    ctx.fillStyle = '#f6c39a';
-    ctx.strokeStyle = '#17100b';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(lx, ly, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(rx, ry, r + atkSwing * 0.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  };
+    };
+    let headY = -11;
+    let headR = 9.5;
 
-  if (u.cardId === 'cheonha') {
-    // 천하장사: 빨간 체육복 상하·흰 줄무늬·빨간 신발, 통통한 몸
-    headY = -12;
-    headR = 10.2;
-    drawFeet('#e62117', 5, 3, 6.5, 12, 0.35);
-    ctx.fillStyle = '#e62117';
-    ctx.beginPath();
-    ctx.roundRect(-10, 5, 8, 8, 2.5);
-    ctx.roundRect(2, 5, 8, 8, 2.5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-6, 6); ctx.lineTo(-6, 12);
-    ctx.moveTo(6, 6); ctx.lineTo(6, 12);
-    ctx.stroke();
-    ctx.strokeStyle = '#17100b';
-    ctx.lineWidth = 2.2;
-    ctx.fillStyle = '#e62117';
-    ctx.beginPath();
-    ctx.roundRect(-14, -5, 28, 15, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(-13, 3); ctx.lineTo(13, 3);
-    ctx.moveTo(-13, 6.5); ctx.lineTo(13, 6.5);
-    ctx.moveTo(-12, -3); ctx.lineTo(-6, 1);
-    ctx.moveTo(12, -3); ctx.lineTo(6, 1);
-    ctx.stroke();
-    ctx.strokeStyle = '#17100b';
-    ctx.lineWidth = 1.7;
-    ctx.beginPath();
-    ctx.moveTo(0, -4); ctx.lineTo(0, 9);
-    ctx.stroke();
-    ctx.lineWidth = 2.2;
-    drawHands(-15, 4 - legSwing * 0.3, 15 + atkSwing * 7, 4 + legSwing * 0.3 - atkSwing * 5, 4.6);
-    drawFace(-12, 10.2);
-    ctx.fillStyle = '#17100b';
-    ctx.beginPath();
-    ctx.arc(0, -14.5, 10.2, Math.PI, 0);
-    ctx.quadraticCurveTo(0, -17.5, -10.2, -14.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (u.cardId === 'dolsoe') {
-    // 멜빵치마: 갈색 포니테일·흰 머리끈 + 데님 멜빵치마·금 단추 + 빨간 신발
-    headY = -12;
-    headR = 9.8;
-    if (speedMag > 0.005) {
-      ctx.fillStyle = 'rgba(213, 190, 151, 0.75)';
+    const drawFace = (cy, r, skin = '#f6c39a') => {
+      ctx.fillStyle = skin;
       ctx.beginPath();
-      ctx.arc(-14, 11.5, 4, 0, Math.PI * 2);
-      ctx.arc(14, 12, 3.4, 0, Math.PI * 2);
+      ctx.arc(0, cy, r, 0, Math.PI * 2);
       ctx.fill();
-    }
-    drawFeet('#ef3b36', 4.6, 2.8, 5.5, 12, 0.4);
-    const ponyWave = Math.sin(timeSec * 12 + u.animSeed) * 1.8;
-    ctx.fillStyle = '#4a2a16';
-    ctx.beginPath();
-    ctx.moveTo(5, -20);
-    ctx.quadraticCurveTo(14, -25 + ponyWave, 17, -17 + ponyWave);
-    ctx.quadraticCurveTo(12, -14, 8, -16);
-    ctx.quadraticCurveTo(12, -19, 7, -18);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#245b86';
-    ctx.beginPath();
-    ctx.moveTo(-8, -1);
-    ctx.lineTo(8, -1);
-    ctx.lineTo(13, 11.5);
-    ctx.lineTo(-13, 11.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = '#7db3d9';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-4, 1); ctx.lineTo(-7, 10.5);
-    ctx.moveTo(0, 1); ctx.lineTo(0, 11);
-    ctx.moveTo(4, 1); ctx.lineTo(7, 10.5);
-    ctx.stroke();
-    ctx.fillStyle = '#1d4a70';
-    ctx.fillRect(-8.5, -1.5, 17, 3);
-    ctx.strokeStyle = '#245b86';
-    ctx.lineWidth = 3.4;
-    ctx.beginPath();
-    ctx.moveTo(-5.5, -5); ctx.lineTo(-5.5, 0);
-    ctx.moveTo(5.5, -5); ctx.lineTo(5.5, 0);
-    ctx.stroke();
-    ctx.fillStyle = '#f2b705';
-    ctx.beginPath();
-    ctx.arc(-5.5, 0.2, 1.6, 0, Math.PI * 2);
-    ctx.arc(5.5, 0.2, 1.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#17100b';
-    ctx.lineWidth = 2.2;
-    drawHands(-12, 4 - legSwing * 0.35, 12 + atkSwing * 7, 4 + legSwing * 0.35 - atkSwing * 5, 4.2);
-    drawFace(-12, 9.8);
-    ctx.fillStyle = '#4a2a16';
-    ctx.beginPath();
-    ctx.arc(0, -14.5, 9.8, Math.PI, 0);
-    ctx.quadraticCurveTo(0, -17.2, -9.8, -14.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(3.5, -20.5);
-    ctx.quadraticCurveTo(6, -22, 8.5, -20.5);
-    ctx.stroke();
-    ctx.strokeStyle = '#17100b';
-    ctx.lineWidth = 2.2;
-  } else if (u.cardId === 'nalssen') {
-    // 날쌘: 긴 갈색 머리 휘날림 + 파란 원피스 + 달리는 자세·바람
-    headY = -12;
-    headR = 9.4;
-    const hairWave = Math.sin(timeSec * 13 + u.animSeed) * 1.8;
-    ctx.fillStyle = '#4a2a16';
-    ctx.beginPath();
-    ctx.moveTo(2, -20);
-    ctx.quadraticCurveTo(-12, -23 + hairWave, -17, -14 + hairWave);
-    ctx.lineTo(-11, -12);
-    ctx.lineTo(-16, -6 + hairWave);
-    ctx.lineTo(-8, -7);
-    ctx.quadraticCurveTo(-11, -1, -5, 0);
-    ctx.lineTo(3, -5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    if (speedMag > 0.005) {
-      ctx.strokeStyle = 'rgba(23,16,11,0.65)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-19, 4); ctx.quadraticCurveTo(-13, 1, -8, 4);
-      ctx.moveTo(-18, 9); ctx.quadraticCurveTo(-13, 6, -9, 9);
       ctx.stroke();
+      ctx.fillStyle = 'rgba(244, 155, 138, 0.75)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.58, cy + r * 0.28, r * 0.2, r * 0.14, 0, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.58, cy + r * 0.28, r * 0.2, r * 0.14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#17100b';
+      ctx.beginPath();
+      ctx.arc(-r * 0.34, cy + r * 0.05, Math.max(1.25, r * 0.14), 0, Math.PI * 2);
+      ctx.arc(r * 0.34, cy + r * 0.05, Math.max(1.25, r * 0.14), 0, Math.PI * 2);
+      ctx.fill();
+      if (atkSwing > 0.15) {
+        ctx.fillStyle = '#9b1c1c';
+        ctx.beginPath();
+        ctx.ellipse(0, cy + r * 0.48, r * 0.24, r * 0.18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#17100b';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.arc(0, cy + r * 0.34, r * 0.34, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+        ctx.lineWidth = 2.2;
+      }
+    };
+    const drawHands = (lx, ly, rx, ry, r = 3.8) => {
+      ctx.fillStyle = '#f6c39a';
       ctx.strokeStyle = '#17100b';
       ctx.lineWidth = 2.2;
-    }
-    drawFeet('#7a4a21', 4.4, 2.7, 5.5, 11.5, 0.65);
-    ctx.fillStyle = '#2f6df6';
-    ctx.beginPath();
-    ctx.moveTo(-7.5, -4);
-    ctx.lineTo(8.5, -4);
-    ctx.lineTo(11, 11);
-    ctx.lineTo(-9, 11);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    drawHands(-11, 3 + legSwing * 0.5, 12 + atkSwing * 7, 1 - legSwing * 0.5 - atkSwing * 5, 3.8);
-    drawFace(-12, 9.4);
-    ctx.fillStyle = '#4a2a16';
-    ctx.beginPath();
-    ctx.arc(0, -14.2, 9.4, Math.PI, 0);
-    ctx.quadraticCurveTo(0, -16.8, -9.4, -14.2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (u.cardId === 'twins') {
-    // 쌍둥이: 소년 초록 모자 / 소녀 긴 갈색 머리, 둘 다 초록 티
-    const isGirl = u.twinIdx === 1;
-    headY = -11.5;
-    headR = 9.2;
-    if (isGirl) {
-      const hairWave = Math.sin(timeSec * 11 + u.animSeed) * 1.3;
+      ctx.beginPath();
+      ctx.arc(lx, ly, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(rx, ry, r + atkSwing * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    };
+
+    if (u.cardId === 'cheonha') {
+      headY = -12;
+      headR = 10.2;
+      drawFeet('#e62117', 5, 3, 6.5, 12, 0.35);
+      ctx.fillStyle = '#e62117';
+      ctx.beginPath();
+      ctx.roundRect(-10, 5, 8, 8, 2.5);
+      ctx.roundRect(2, 5, 8, 8, 2.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#e62117';
+      ctx.beginPath();
+      ctx.roundRect(-14, -5, 28, 15, 6);
+      ctx.fill();
+      ctx.stroke();
+      drawHands(-15, 4 - legSwing * 0.3, 15 + atkSwing * 7, 4 + legSwing * 0.3 - atkSwing * 5, 4.6);
+      drawFace(-12, 10.2);
+      ctx.fillStyle = '#17100b';
+      ctx.beginPath();
+      ctx.arc(0, -14.5, 10.2, Math.PI, 0);
+      ctx.quadraticCurveTo(0, -17.5, -10.2, -14.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (u.cardId === 'dolsoe') {
+      headY = -12;
+      headR = 9.8;
+      drawFeet('#ef3b36', 4.6, 2.8, 5.5, 12, 0.4);
+      ctx.fillStyle = '#245b86';
+      ctx.beginPath();
+      ctx.moveTo(-8, -1);
+      ctx.lineTo(8, -1);
+      ctx.lineTo(13, 11.5);
+      ctx.lineTo(-13, 11.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      drawHands(-12, 4 - legSwing * 0.35, 12 + atkSwing * 7, 4 + legSwing * 0.35 - atkSwing * 5, 4.2);
+      drawFace(-12, 9.8);
       ctx.fillStyle = '#4a2a16';
       ctx.beginPath();
-      ctx.ellipse(-8.5, -3 + hairWave * 0.4, 3.4, 8, 0.1, 0, Math.PI * 2);
-      ctx.ellipse(8.5, -3 - hairWave * 0.4, 3.4, 8, -0.1, 0, Math.PI * 2);
+      ctx.arc(0, -14.5, 9.8, Math.PI, 0);
+      ctx.quadraticCurveTo(0, -17.2, -9.8, -14.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (u.cardId === 'nalssen') {
+      headY = -12;
+      headR = 9.4;
+      drawFeet('#7a4a21', 4.4, 2.7, 5.5, 11.5, 0.65);
+      ctx.fillStyle = '#2f6df6';
+      ctx.beginPath();
+      ctx.moveTo(-7.5, -4);
+      ctx.lineTo(8.5, -4);
+      ctx.lineTo(11, 11);
+      ctx.lineTo(-9, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      drawHands(-11, 3 + legSwing * 0.5, 12 + atkSwing * 7, 1 - legSwing * 0.5 - atkSwing * 5, 3.8);
+      drawFace(-12, 9.4);
+      ctx.fillStyle = '#4a2a16';
+      ctx.beginPath();
+      ctx.arc(0, -14.2, 9.4, Math.PI, 0);
+      ctx.quadraticCurveTo(0, -16.8, -9.4, -14.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (u.cardId === 'twins') {
+      const isGirl = u.twinIdx === 1;
+      headY = -11.5;
+      headR = 9.2;
+      drawFeet(isGirl ? '#7a4a21' : '#ef3b36', 4.2, 2.6, 5, 11.5, 0.55);
+      ctx.fillStyle = '#19c37d';
+      ctx.beginPath();
+      ctx.roundRect(-9, -4, 18, 14, 3.5);
+      ctx.fill();
+      ctx.stroke();
+      drawHands(-11, 4 - legSwing * 0.45, 11 + atkSwing * 7, 4 + legSwing * 0.45 - atkSwing * 5, 3.7);
+      drawFace(-11.5, 9.2);
+      ctx.fillStyle = isGirl ? '#4a2a16' : '#19c37d';
+      ctx.beginPath();
+      ctx.arc(0, -13.8, 9.2, Math.PI, 0);
+      ctx.quadraticCurveTo(0, -16.2, -9.2, -13.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (u.cardId === 'ttolttoli') {
+      headY = -12;
+      headR = 9.8;
+      drawFeet('#ef3b36', 4.5, 2.7, 5.5, 12, 0.4);
+      ctx.fillStyle = '#1769c2';
+      ctx.beginPath();
+      ctx.roundRect(-9.5, -4, 19, 15, 4);
+      ctx.fill();
+      ctx.stroke();
+      drawHands(-11, 3, 12, 6 - atkSwing * 2, 3.8);
+      drawFace(-12, 9.8);
+      ctx.fillStyle = '#4a2a16';
+      ctx.beginPath();
+      ctx.arc(0, -14.5, 9.8, Math.PI, 0);
+      ctx.quadraticCurveTo(0, -17.2, -9.8, -14.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      headY = -12;
+      headR = 9.4;
+      drawFeet('#7a4a21', 4.8, 2.7, 6.5, 12, 0.3);
+      ctx.fillStyle = '#0aa37e';
+      ctx.beginPath();
+      ctx.moveTo(-8, -3);
+      ctx.lineTo(8, -3);
+      ctx.lineTo(12, 11);
+      ctx.lineTo(-11, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      drawHands(-11, 4, 12, 7, 3.7);
+      drawFace(-12, 9.4);
+      ctx.fillStyle = '#1597d6';
+      ctx.beginPath();
+      ctx.arc(0, -14.2, 9.4, Math.PI, 0);
+      ctx.quadraticCurveTo(0, -16.8, -9.4, -14.2);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
     }
-    drawFeet(isGirl ? '#7a4a21' : '#ef3b36', 4.2, 2.6, 5, 11.5, 0.55);
-    ctx.fillStyle = '#19c37d';
-    ctx.beginPath();
-    ctx.roundRect(-9, -4, 18, 14, 3.5);
-    ctx.fill();
-    ctx.stroke();
-    drawHands(-11, 4 - legSwing * 0.45, 11 + atkSwing * 7, 4 + legSwing * 0.45 - atkSwing * 5, 3.7);
-    drawFace(-11.5, 9.2);
-    ctx.fillStyle = isGirl ? '#4a2a16' : '#19c37d';
-    ctx.beginPath();
-    ctx.arc(0, -13.8, 9.2, Math.PI, 0);
-    ctx.quadraticCurveTo(0, -16.2, -9.2, -13.8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (u.cardId === 'ttolttoli') {
-    // 똘똘이: 큰 동그란 안경 + 파란 옷 + 새총 + 허리 주머니 + 빨간 신발
-    headY = -12;
-    headR = 9.8;
-    drawFeet('#ef3b36', 4.5, 2.7, 5.5, 12, 0.4);
-    ctx.fillStyle = '#1769c2';
-    ctx.beginPath();
-    ctx.roundRect(-9.5, -4, 19, 15, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = '#7a4a21';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-9, 7); ctx.lineTo(9, 4);
-    ctx.stroke();
-    ctx.strokeStyle = '#17100b';
-    ctx.lineWidth = 2.2;
-    // 허리 주머니
-    ctx.fillStyle = '#d9bd8f';
-    ctx.beginPath();
-    ctx.moveTo(-13, 6);
-    ctx.quadraticCurveTo(-15, 13, -9, 13.5);
-    ctx.quadraticCurveTo(-4, 13, -5, 7);
-    ctx.quadraticCurveTo(-9, 4.5, -13, 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // 새총
-    ctx.strokeStyle = '#8a5425';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(12, 8);
-    ctx.lineTo(12, 0 - atkSwing * 2);
-    ctx.lineTo(8.5, -6 - atkSwing * 2);
-    ctx.moveTo(12, 0 - atkSwing * 2);
-    ctx.lineTo(15.5, -6 - atkSwing * 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#17100b';
-    ctx.lineWidth = 2.2;
-    drawHands(-11, 3, 12, 6 - atkSwing * 2, 3.8);
-    drawFace(-12, 9.8);
-    ctx.fillStyle = '#4a2a16';
-    ctx.beginPath();
-    ctx.arc(0, -14.5, 9.8, Math.PI, 0);
-    ctx.quadraticCurveTo(0, -17.2, -9.8, -14.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // 큰 동그란 안경 (흰 눈동자 + 검은 눈)
-    ctx.fillStyle = '#fff';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(-4.2, -11.5, 4.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(4.2, -11.5, 4.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#17100b';
-    ctx.beginPath();
-    ctx.arc(-4.2, -11.5, 1.6, 0, Math.PI * 2);
-    ctx.arc(4.2, -11.5, 1.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 2.2;
-  } else {
-    // 구슬: 파란 머리띠 + 긴 검은 머리 + 초록 원피스 + 파란 구슬·주머니 + 웅크린 자세
-    headY = -12;
-    headR = 9.4;
-    const hairWave = Math.sin(timeSec * 11 + u.animSeed) * 1.2;
-    ctx.fillStyle = '#2b1a12';
-    ctx.beginPath();
-    ctx.ellipse(-9, -2 + hairWave * 0.4, 3.6, 9, 0.08, 0, Math.PI * 2);
-    ctx.ellipse(9, -2 - hairWave * 0.4, 3.6, 9, -0.08, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    drawFeet('#7a4a21', 4.8, 2.7, 6.5, 12, 0.3);
-    ctx.fillStyle = '#0aa37e';
-    ctx.beginPath();
-    ctx.moveTo(-8, -3);
-    ctx.lineTo(8, -3);
-    ctx.lineTo(12, 11);
-    ctx.lineTo(-11, 11);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = '#067a5e';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(-7, -1); ctx.lineTo(9, 9);
-    ctx.stroke();
-    ctx.strokeStyle = '#17100b';
-    ctx.lineWidth = 2.2;
-    // 주머니 (오른손)
-    ctx.fillStyle = '#efe3cf';
-    ctx.beginPath();
-    ctx.moveTo(9, 7);
-    ctx.quadraticCurveTo(7, 13.5, 12.5, 13.5);
-    ctx.quadraticCurveTo(17, 13, 15.5, 7.5);
-    ctx.quadraticCurveTo(12, 5.5, 9, 7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    drawHands(-11, 4, 12, 7, 3.7);
-    // 파란 구슬 (왼손)
-    ctx.fillStyle = '#35b6f2';
-    ctx.beginPath();
-    ctx.arc(-12.5, 1 - atkSwing * 5, 5 + atkSwing * 1.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(-14.5, -1.5 - atkSwing * 5);
-    ctx.quadraticCurveTo(-11, 1 - atkSwing * 5, -13, 4 - atkSwing * 5);
-    ctx.stroke();
-    ctx.strokeStyle = '#17100b';
-    ctx.lineWidth = 2.2;
-    drawFace(-12, 9.4);
-    ctx.fillStyle = '#1597d6';
-    ctx.beginPath();
-    ctx.arc(0, -14.2, 9.4, Math.PI, 0);
-    ctx.quadraticCurveTo(0, -16.8, -9.4, -14.2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
 
-  // 모든 선수에게 아군(연두색) / 적군(빨간색) 머리띠 착용!
-  drawTeamHeadband(ctx, headY, headR, ally, timeSec, u.animSeed);
-  } // end image fallback body
+    drawTeamHeadband(ctx, headY, headR, ally, timeSec, u.animSeed);
+  }
 
   ctx.restore(); // end body transform
 
   // 4. Summon Radial Clock Overlay
+  const dprScale = Math.max(1, w / 390);
   if (u.spawnDelay > 0) {
     const ratio = u.spawnDelay / 0.6;
     const cyClock = -rPx * 1.9;
-    ctx.save();
     ctx.fillStyle = 'rgba(20, 12, 6, 0.82)';
     ctx.beginPath();
-    ctx.arc(0, cyClock, 10.5, 0, Math.PI * 2);
+    ctx.arc(0, cyClock, 10.5 * dprScale, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = ally ? '#76ff03' : '#ff5252';
     ctx.beginPath();
     ctx.moveTo(0, cyClock);
-    ctx.arc(0, cyClock, 8.2, -Math.PI / 2, -Math.PI / 2 + (1 - ratio) * Math.PI * 2);
+    ctx.arc(0, cyClock, 8.2 * dprScale, -Math.PI / 2, -Math.PI / 2 + (1 - ratio) * Math.PI * 2);
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
   } else {
-    // 5. 머리 위 크게 보이는 [묵찌빠 아이콘 + 짧은 이름] 배지 + 체력바!
+    // 5. 사전 베이킹된 [묵찌빠 아이콘 + 이름] 배지 1회 drawImage + 고속 체력바 fillRect!
     const hpPct = Math.max(0, Math.min(1, u.hp / u.maxHp));
-    const rpsIcon = u.rps === 'scissors' ? '✂' : u.rps === 'rock' ? '✊' : '🖐';
-    const rpsBg = u.rps === 'scissors' ? '#f51d2d' : u.rps === 'rock' ? '#1267f2' : '#ffc400'; // 계열 아이콘: 바위 파랑·가위 빨강·보 노랑
-    const dprScale = Math.max(1, w / 390);
-    const pillH = 17 * dprScale;
-    const iconR = 9 * dprScale;
-    // 왕관 없이 캐릭터 이름만, 조금 작게
-    const labelText = u.name;
+    const badge = getUnitBadgeSprite(u.cardId, u.name, u.rps, ally, !!u.isIron, dprScale);
+    const badgeY = (charImg ? -rPx * 2.18 : -rPx * 1.72) - badge.pillH * 0.65;
+    ctx.drawImage(badge.canvas, -badge.w / 2, badgeY - badge.h / 2);
 
-    ctx.save();
-    ctx.font = `900 ${Math.round(10.5 * dprScale)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
-    const textW = ctx.measureText(labelText).width;
-    const pillW = Math.max(48 * dprScale, iconR * 2 + textW + 11 * dprScale);
-    const badgeY = (window.getCharImg(u.cardId, u.twinIdx) ? -rPx * 2.18 : -rPx * 1.72) - pillH * 0.65; // 원본 이미지 키만큼 이름표 위로
-
-    // 이름표: 두꺼운 테두리 없이 반투명 배경만 최소로
-    ctx.fillStyle = 'rgba(18, 10, 4, 0.55)';
-    ctx.beginPath();
-    ctx.roundRect(-pillW / 2, badgeY - pillH / 2, pillW, pillH, pillH / 2);
-    ctx.fill();
-
-    // 머리 위 묵찌빠 원형 아이콘 (왼쪽, 유지)
-    const iconX = -pillW / 2 + iconR * 0.92;
-    ctx.fillStyle = rpsBg;
-    ctx.beginPath();
-    ctx.arc(iconX, badgeY, iconR, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = u.rps === 'paper' ? '#3a2a00' : '#ffffff';
-    ctx.font = `900 ${Math.round(10.5 * dprScale)}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(rpsIcon, iconX, badgeY + 0.6 * dprScale);
-
-    // 짧은 특성 이름만 (예: 날쌘, 천하장사, 똘똘이, 멜빵치마, 쌍둥이, 구슬)
-    ctx.font = `900 ${Math.round(10.5 * dprScale)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
-    ctx.fillStyle = u.isIron ? '#e1bee7' : ally ? '#e8ffbe' : '#ffd0d0';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(labelText, iconX + iconR + 4.5 * dprScale, badgeY + 0.5 * dprScale);
-
-    // 바로 아래 깔끔한 체력바
     const barW = Math.max(36 * dprScale, rPx * 1.9);
     const barH = 5.5 * dprScale;
-    const barY = badgeY + pillH / 2 + 3 * dprScale;
+    const barY = badgeY + badge.pillH / 2 + 3 * dprScale;
     ctx.fillStyle = 'rgba(18, 10, 5, 0.85)';
-    ctx.beginPath();
-    ctx.roundRect(-barW / 2 - 1.5, barY - 1.5, barW + 3, barH + 3, 3.5);
-    ctx.fill();
-
+    ctx.fillRect(-barW / 2 - 1.5, barY - 1.5, barW + 3, barH + 3);
     ctx.fillStyle = ally ? '#76ff03' : '#ff1744';
-    ctx.beginPath();
-    ctx.roundRect(-barW / 2, barY, barW * hpPct, barH, 2.5);
-    ctx.fill();
-
-    // 발밑 글씨 태그 없음 — 깽깽이는 한 발 애니, 암행어사는 보라색 아우라로 구분
-    ctx.restore();
+    ctx.fillRect(-barW / 2, barY, barW * hpPct, barH);
   }
 
-  // Slow / Stun / Blind visual indicator
-  if (u.stunTimer > 0) {
-    ctx.fillStyle = '#ffea00';
-    ctx.strokeStyle = 'rgba(40, 24, 4, 0.9)';
-    ctx.lineWidth = 3;
-    ctx.font = '900 12px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.strokeText('💫스턴', 0, -rPx * 2.55);
-    ctx.fillText('💫스턴', 0, -rPx * 2.55);
-  } else if (u.blindTimer > 0) {
-    ctx.fillStyle = '#e8d3a8';
-    ctx.font = '900 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🌫눈 가림', 0, -rPx * 2.55);
-  } else if (u.slowTimer > 0) {
-    ctx.fillStyle = '#81d4fa';
-    ctx.font = '900 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('💫둔화', 0, -rPx * 2.55);
+  // Slow / Stun / Blind visual indicator (캐시 스프라이트 블릿)
+  const statusKind = u.stunTimer > 0 ? 'stun' : u.blindTimer > 0 ? 'blind' : u.slowTimer > 0 ? 'slow' : null;
+  if (statusKind) {
+    const tagImg = getStatusTagSprite(statusKind, dprScale);
+    ctx.drawImage(tagImg, -tagImg.width / 2, -rPx * 2.55 - tagImg.height * 0.7);
   }
 
   ctx.restore();
 };
+

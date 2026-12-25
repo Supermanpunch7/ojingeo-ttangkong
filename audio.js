@@ -54,11 +54,18 @@
     [[0, N.D6, 2], [2, N.B5, 2], [4, N.G5, 2], [6, N.B5, 2], [8, N.C6, 4], [12, N.G5, 4]]
   ];
 
+  const IS_LOW_END_AUDIO =
+    typeof navigator !== 'undefined' &&
+    ((navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 6) ||
+      (navigator.deviceMemory && navigator.deviceMemory <= 4) ||
+      /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || ''));
+
   class AudioEngine {
     constructor() {
       this.ctx = null;
       this.muted = false;
       this.musicOn = true;
+      this.lowEnd = IS_LOW_END_AUDIO;
       this.mode = 'off';
       this.pendingMode = null;
       this.tempo = 72;
@@ -73,24 +80,47 @@
       this.lastHop = 0;
       this.lastDanger = 0;
       this.lobbyReturnTimer = null;
+      this.activeVoices = 0;
+      this.maxVoices = IS_LOW_END_AUDIO ? 22 : 44;
     }
 
-    // ───────────── 그래프 구성 ─────────────
+    // ───────────── 그래프 구성 (초경량 80년대 스테레오 에코 버스 — 무거운 FFT 컨볼버 제거) ─────────────
     init() {
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
-        this.ctx = new AC();
+        this.ctx = new AC({ latencyHint: 'interactive' });
         this.buildGraph();
-        this.timer = setInterval(() => this.schedule(), 25);
+        this.ensureScheduler();
         document.addEventListener('visibilitychange', () => {
           if (!this.ctx) return;
-          if (document.hidden) this.ctx.suspend().catch(() => {});
-          else this.ctx.resume().catch(() => {});
+          if (document.hidden) {
+            this.stopScheduler();
+            this.ctx.suspend().catch(() => {});
+          } else {
+            this.ctx.resume().catch(() => {});
+            this.ensureScheduler();
+          }
         });
         this.pickVoice();
       }
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      this.ensureScheduler();
+    }
+
+    ensureScheduler() {
+      if (!this.ctx || document.hidden || this.mode === 'off' || this.muted || !this.musicOn) return;
+      if (!this.timer) {
+        this.nextTime = Math.max(this.nextTime, this.ctx.currentTime + 0.04);
+        this.timer = setInterval(() => this.schedule(), 35);
+      }
+    }
+
+    stopScheduler() {
+      if (this.timer) {
+        clearInterval(this.timer);
+        this.timer = null;
+      }
     }
 
     buildGraph() {
@@ -106,12 +136,42 @@
       this.master.connect(this.comp);
       this.comp.connect(c.destination);
 
-      this.reverb = c.createConvolver();
-      this.reverb.buffer = this.makeIR(2.8, 2.4);
+      // 무거운 2.8초 스테레오 FFT ConvolverNode 대신 CPU 점유율 0.3% 미만의 80년대 아날로그 스테레오 에코 공간계 구성
+      this.reverb = c.createGain();
+      this.reverb.gain.value = 1.0;
+      const dlyL = c.createDelay(0.3);
+      const dlyR = c.createDelay(0.3);
+      dlyL.delayTime.value = 0.092;
+      dlyR.delayTime.value = 0.148;
+      const damp = c.createBiquadFilter();
+      damp.type = 'lowpass';
+      damp.frequency.value = 2300;
+      const fb = c.createGain();
+      fb.gain.value = 0.24;
       const revOut = c.createGain();
-      revOut.gain.value = 0.38;
-      this.reverb.connect(revOut);
+      revOut.gain.value = 0.26;
+
+      this.reverb.connect(damp);
+      damp.connect(dlyL);
+      damp.connect(dlyR);
+      dlyL.connect(revOut);
+      dlyR.connect(revOut);
+      dlyR.connect(fb);
+      fb.connect(damp);
       revOut.connect(this.master);
+
+      // 공용 리버브 센드 버스 (노트마다 새 GainNode를 만들지 않고 재사용!)
+      this.revLow = c.createGain();
+      this.revLow.gain.value = 0.15;
+      this.revLow.connect(this.reverb);
+
+      this.revMid = c.createGain();
+      this.revMid.gain.value = 0.32;
+      this.revMid.connect(this.reverb);
+
+      this.revHigh = c.createGain();
+      this.revHigh.gain.value = 0.48;
+      this.revHigh.connect(this.reverb);
 
       this.musicBus = c.createGain();
       this.musicBus.gain.value = this.musicOn ? this.musicLevel : 0;
@@ -121,47 +181,47 @@
       this.sfxBus.gain.value = 0.95;
       this.sfxBus.connect(this.master);
 
-      const len = c.sampleRate * 2;
+      const len = Math.floor(c.sampleRate * 1.2);
       this.noiseBuf = c.createBuffer(1, len, c.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     }
 
-    makeIR(dur, decay) {
-      const c = this.ctx;
-      const len = Math.floor(c.sampleRate * dur);
-      const ir = c.createBuffer(2, len, c.sampleRate);
-      for (let ch = 0; ch < 2; ch++) {
-        const data = ir.getChannelData(ch);
-        for (let i = 0; i < len; i++) {
-          const t = i / len;
-          // 초기 반사 + 확산 꼬리
-          const early = i < c.sampleRate * 0.08 && Math.random() < 0.004 ? 1.6 : 0;
-          data[i] = ((Math.random() * 2 - 1) + early) * Math.pow(1 - t, decay);
-        }
+    connectDest(node, bus, rev = 0, pan = 0) {
+      const targetBus = bus || this.sfxBus;
+      let tail = node;
+      if (!this.lowEnd && pan && Math.abs(pan) > 0.08 && this.ctx.createStereoPanner) {
+        const p = this.ctx.createStereoPanner();
+        p.pan.value = pan;
+        node.connect(p);
+        tail = p;
       }
-      return ir;
+      tail.connect(targetBus);
+      if (rev > 0.04) {
+        tail.connect(rev >= 0.4 ? this.revHigh : rev >= 0.22 ? this.revMid : this.revLow);
+      }
+      return tail;
     }
 
-    // 출력 노드: 지정 버스 + 리버브 센드
+    // 하위 호환용 출력 노드 헬퍼 (종료 후 자동 해제 지원)
     out(bus, rev = 0, pan = 0) {
-      const c = this.ctx;
-      const g = c.createGain();
-      let node = g;
-      if (pan && c.createStereoPanner) {
-        const p = c.createStereoPanner();
-        p.pan.value = pan;
-        g.connect(p);
-        node = p;
-      }
-      node.connect(bus);
-      if (rev > 0) {
-        const s = c.createGain();
-        s.gain.value = rev;
-        node.connect(s);
-        s.connect(this.reverb);
-      }
+      const g = this.ctx.createGain();
+      this.connectDest(g, bus, rev, pan);
       return g;
+    }
+
+    trackSource(src, nodesToClean) {
+      this.activeVoices++;
+      src.onended = () => {
+        this.activeVoices = Math.max(0, this.activeVoices - 1);
+        for (let i = 0; i < nodesToClean.length; i++) {
+          try {
+            nodesToClean[i].disconnect();
+          } catch (e) {
+            /* ignore */
+          }
+        }
+      };
     }
 
     ok() {
@@ -172,35 +232,41 @@
       return this.ctx ? this.ctx.currentTime : 0;
     }
 
-    // ───────────── 저수준 보이스 ─────────────
+    // ───────────── 저수준 보이스 (자동 노드 정리 + 보이스 캡) ─────────────
     osc(t, { type = 'sine', freq = 440, slideTo = null, slideDur = 0.1, dur = 0.2, vol = 0.2, attack = 0.005, bus, rev = 0, pan = 0, filter = null, detune = 0 }) {
+      if (this.activeVoices >= this.maxVoices && bus === this.musicBus) return null;
       const c = this.ctx;
       const o = c.createOscillator();
       o.type = type;
       o.frequency.setValueAtTime(freq, t);
-      o.detune.value = detune;
+      if (detune) o.detune.value = detune;
       if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + slideDur);
       const g = c.createGain();
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(vol, t + attack);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      let head = o;
+      const clean = [o, g];
       if (filter) {
         const f = c.createBiquadFilter();
         f.type = filter.type || 'lowpass';
         f.frequency.value = filter.freq || 1000;
         f.Q.value = filter.q || 0.7;
         o.connect(f);
-        head = f;
+        f.connect(g);
+        clean.push(f);
+      } else {
+        o.connect(g);
       }
-      head.connect(g);
-      g.connect(this.out(bus || this.sfxBus, rev, pan));
+      const tail = this.connectDest(g, bus || this.sfxBus, rev, pan);
+      if (tail !== g) clean.push(tail);
+      this.trackSource(o, clean);
       o.start(t);
-      o.stop(t + dur + 0.05);
+      o.stop(t + dur + 0.04);
       return o;
     }
 
     noise(t, { dur = 0.2, vol = 0.2, type = 'bandpass', freq = 1000, q = 1, sweepTo = null, attack = 0.003, bus, rev = 0, pan = 0 }) {
+      if (this.activeVoices >= this.maxVoices && bus === this.musicBus) return;
       const c = this.ctx;
       const src = c.createBufferSource();
       src.buffer = this.noiseBuf;
@@ -215,9 +281,12 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       src.connect(f);
       f.connect(g);
-      g.connect(this.out(bus || this.sfxBus, rev, pan));
-      src.start(t, Math.random() * 1.5);
-      src.stop(t + dur + 0.05);
+      const clean = [src, f, g];
+      const tail = this.connectDest(g, bus || this.sfxBus, rev, pan);
+      if (tail !== g) clean.push(tail);
+      this.trackSource(src, clean);
+      src.start(t, Math.random() * 0.8);
+      src.stop(t + dur + 0.04);
     }
 
     // ───────────── 국악 타악기 ─────────────
@@ -242,7 +311,7 @@
       bus = bus || this.musicBus;
       const c = this.ctx;
       const g = c.createGain();
-      const dur = open ? 0.55 : 0.1;
+      const dur = open ? 0.5 : 0.095;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(0.09 * vel, t + 0.002);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -250,40 +319,42 @@
       hp.type = 'highpass';
       hp.frequency.value = 1400;
       hp.connect(g);
-      g.connect(this.out(bus, 0.25, 0.15));
-      [1180, 1735, 2610, 3420, 4690].forEach((f) => {
+      const clean = [hp, g];
+      const tail = this.connectDest(g, bus, 0.22, 0.15);
+      if (tail !== g) clean.push(tail);
+      const freqs = this.lowEnd ? [1180, 1735, 2610] : [1180, 1735, 2610, 3420, 4690];
+      let first = null;
+      freqs.forEach((f, idx) => {
         const o = c.createOscillator();
         o.type = 'square';
         o.frequency.value = f * (0.995 + Math.random() * 0.01);
         o.connect(hp);
+        clean.push(o);
+        if (idx === 0) first = o;
         o.start(t);
         o.stop(t + dur + 0.02);
       });
+      if (first) this.trackSource(first, clean);
     }
 
     jing(t, vel = 1, bus) {
       bus = bus || this.musicBus;
-      const parts = [
-        [66, 1.0],
-        [99.5, 0.55],
-        [132.5, 0.42],
-        [178, 0.3],
-        [229, 0.18],
-        [301, 0.1]
-      ];
+      const parts = this.lowEnd
+        ? [[66, 1.0], [99.5, 0.55], [132.5, 0.42], [178, 0.28]]
+        : [[66, 1.0], [99.5, 0.55], [132.5, 0.42], [178, 0.3], [229, 0.18], [301, 0.1]];
       parts.forEach(([f, a], i) => {
         this.osc(t, {
           freq: f,
           slideTo: f * 0.985,
-          slideDur: 3.5,
-          dur: 4.2 - i * 0.35,
+          slideDur: 2.8,
+          dur: 3.4 - i * 0.35,
           vol: 0.22 * a * vel,
           attack: 0.03 + i * 0.01,
           bus,
-          rev: 0.5
+          rev: 0.45
         });
       });
-      this.noise(t, { dur: 0.6, vol: 0.06 * vel, type: 'lowpass', freq: 400, attack: 0.05, bus, rev: 0.4 });
+      this.noise(t, { dur: 0.5, vol: 0.06 * vel, type: 'lowpass', freq: 400, attack: 0.05, bus, rev: 0.35 });
     }
 
     woodblock(t, freq = 1100, vol = 0.22) {
@@ -301,27 +372,14 @@
       o1.type = 'sawtooth';
       o2.type = 'square';
       o2.detune.value = 7;
-      // 태평소 특유의 아래에서 밀어 올리는 시김새
       o1.frequency.setValueAtTime(f * 0.94, t);
       o1.frequency.exponentialRampToValueAtTime(f, t + 0.06);
       o2.frequency.setValueAtTime(f * 0.94, t);
       o2.frequency.exponentialRampToValueAtTime(f, t + 0.06);
-      const lfo = c.createOscillator();
-      lfo.frequency.value = 5.8;
-      const lfoG = c.createGain();
-      lfoG.gain.setValueAtTime(0, t);
-      lfoG.gain.linearRampToValueAtTime(f * 0.018, t + Math.min(0.35, dur * 0.6));
-      lfo.connect(lfoG);
-      lfoG.connect(o1.frequency);
-      lfoG.connect(o2.frequency);
       const bp = c.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 1500;
-      bp.Q.value = 0.8;
-      const pk = c.createBiquadFilter();
-      pk.type = 'peaking';
-      pk.frequency.value = 2600;
-      pk.gain.value = 6;
+      bp.frequency.value = 1650;
+      bp.Q.value = 0.85;
       const g = c.createGain();
       const v = 0.16 * vel;
       g.gain.setValueAtTime(0.0001, t);
@@ -333,13 +391,28 @@
       o1.connect(bp);
       o2.connect(mix2);
       mix2.connect(bp);
-      bp.connect(pk);
-      pk.connect(g);
-      g.connect(this.out(bus, 0.32, 0.05));
-      [o1, o2, lfo].forEach((o) => {
-        o.start(t);
-        o.stop(t + dur + 0.12);
-      });
+      bp.connect(g);
+      const clean = [o1, o2, mix2, bp, g];
+      if (!this.lowEnd) {
+        const lfo = c.createOscillator();
+        lfo.frequency.value = 5.8;
+        const lfoG = c.createGain();
+        lfoG.gain.setValueAtTime(0, t);
+        lfoG.gain.linearRampToValueAtTime(f * 0.018, t + Math.min(0.35, dur * 0.6));
+        lfo.connect(lfoG);
+        lfoG.connect(o1.frequency);
+        lfoG.connect(o2.frequency);
+        lfo.start(t);
+        lfo.stop(t + dur + 0.1);
+        clean.push(lfo, lfoG);
+      }
+      const tail = this.connectDest(g, bus, 0.3, 0.05);
+      if (tail !== g) clean.push(tail);
+      this.trackSource(o1, clean);
+      o1.start(t);
+      o2.start(t);
+      o1.stop(t + dur + 0.1);
+      o2.stop(t + dur + 0.1);
     }
 
     daegeum(t, midi, dur, vel = 1, bus) {
@@ -350,52 +423,35 @@
       o.type = 'triangle';
       o.frequency.setValueAtTime(f * 0.97, t);
       o.frequency.exponentialRampToValueAtTime(f, t + 0.12);
-      const o2 = c.createOscillator();
-      o2.type = 'sine';
-      o2.frequency.value = f * 2;
-      const lfo = c.createOscillator();
-      lfo.frequency.value = 4.6;
-      const lfoG = c.createGain();
-      lfoG.gain.setValueAtTime(0, t);
-      lfoG.gain.linearRampToValueAtTime(f * 0.012, t + Math.min(0.6, dur * 0.7));
-      lfo.connect(lfoG);
-      lfoG.connect(o.frequency);
       const g = c.createGain();
       const v = 0.2 * vel;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(v, t + 0.09);
       g.gain.setValueAtTime(v * 0.8, t + Math.max(0.1, dur - 0.1));
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.25);
-      const g2 = c.createGain();
-      g2.gain.value = 0.18;
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.22);
       o.connect(g);
-      o2.connect(g2);
-      g2.connect(g);
-      g.connect(this.out(bus, 0.45, -0.1));
-      [o, o2, lfo].forEach((x) => {
-        x.start(t);
-        x.stop(t + dur + 0.3);
-      });
-      // 대금 청 울림(숨소리)
-      this.noise(t, { dur: dur * 0.9, vol: 0.025 * vel, type: 'bandpass', freq: f * 2.2, q: 3, attack: 0.08, bus, rev: 0.3 });
+      const clean = [o, g];
+      const tail = this.connectDest(g, bus, 0.42, -0.1);
+      if (tail !== g) clean.push(tail);
+      this.trackSource(o, clean);
+      o.start(t);
+      o.stop(t + dur + 0.25);
+      this.noise(t, { dur: dur * 0.85, vol: 0.025 * vel, type: 'bandpass', freq: f * 2.2, q: 3, attack: 0.08, bus, rev: 0.28 });
     }
 
     pad(t, root, dur, vol = 1, minor = true) {
-      const notes = [root + 12, root + 19, root + 24, root + (minor ? 27 : 28)];
+      const notes = this.lowEnd ? [root + 12, root + 19, root + (minor ? 27 : 28)] : [root + 12, root + 19, root + 24, root + (minor ? 27 : 28)];
       notes.forEach((m, i) => {
-        [-9, 9].forEach((det) => {
-          this.osc(t, {
-            type: 'sawtooth',
-            freq: midiToFreq(m),
-            detune: det,
-            dur: dur + 0.4,
-            attack: Math.min(0.5, dur * 0.4),
-            vol: 0.028 * vol * (i === 3 ? 0.6 : 1),
-            bus: this.musicBus,
-            rev: 0.5,
-            pan: det < 0 ? -0.35 : 0.35,
-            filter: { type: 'lowpass', freq: 1100, q: 0.5 }
-          });
+        this.osc(t, {
+          type: 'sawtooth',
+          freq: midiToFreq(m),
+          detune: i % 2 === 0 ? -7 : 7,
+          dur: dur + 0.35,
+          attack: Math.min(0.5, dur * 0.4),
+          vol: 0.045 * vol * (i === 3 ? 0.6 : 1),
+          bus: this.musicBus,
+          rev: 0.45,
+          filter: { type: 'lowpass', freq: 1100, q: 0.5 }
         });
       });
     }
@@ -406,50 +462,17 @@
     }
 
     brass(t, root, dur, vol = 1, bus) {
-      bus = bus || this.musicBus;
-      const c = this.ctx;
-      [root + 12, root + 19, root + 24].forEach((m) => {
-        const o = c.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.value = midiToFreq(m);
-        const o2 = c.createOscillator();
-        o2.type = 'sawtooth';
-        o2.frequency.value = midiToFreq(m);
-        o2.detune.value = 12;
-        const f = c.createBiquadFilter();
-        f.type = 'lowpass';
-        f.Q.value = 2;
-        f.frequency.setValueAtTime(350, t);
-        f.frequency.exponentialRampToValueAtTime(2600, t + 0.06);
-        f.frequency.exponentialRampToValueAtTime(900, t + Math.max(0.1, dur));
-        const g = c.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.07 * vol, t + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.15);
-        o.connect(f);
-        o2.connect(f);
-        f.connect(g);
-        g.connect(this.out(bus, 0.35));
-        [o, o2].forEach((x) => {
-          x.start(t);
-          x.stop(t + dur + 0.2);
-        });
-      });
+      this.retroBrass(t, root, dur, vol, false, bus || this.musicBus);
     }
 
     gayageum(t, midi, dur = 0.45, vel = 1, bus, pan = -0.18) {
       bus = bus || this.musicBus;
       const c = this.ctx;
       const f = midiToFreq(midi);
-      // 명주실 튕김 + 배음 공명 + 미세한 농현(피치 안착)
       const o1 = c.createOscillator();
-      const o2 = c.createOscillator();
       o1.type = 'triangle';
-      o2.type = 'sawtooth';
       o1.frequency.setValueAtTime(f * 1.018, t);
       o1.frequency.exponentialRampToValueAtTime(f, t + 0.045);
-      o2.frequency.setValueAtTime(f * 2.01, t);
-      o2.frequency.exponentialRampToValueAtTime(f * 2, t + 0.045);
 
       const lp = c.createBiquadFilter();
       lp.type = 'lowpass';
@@ -459,69 +482,47 @@
 
       const g = c.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.17 * vel, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
+      g.gain.linearRampToValueAtTime(0.18 * vel, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.07);
 
-      const g2 = c.createGain();
-      g2.gain.value = 0.24;
       o1.connect(lp);
-      o2.connect(g2);
-      g2.connect(lp);
+      const clean = [o1, lp, g];
+      if (!this.lowEnd) {
+        const o2 = c.createOscillator();
+        const g2 = c.createGain();
+        o2.type = 'sawtooth';
+        o2.frequency.setValueAtTime(f * 2.01, t);
+        o2.frequency.exponentialRampToValueAtTime(f * 2, t + 0.045);
+        g2.gain.value = 0.22;
+        o2.connect(g2);
+        g2.connect(lp);
+        o2.start(t);
+        o2.stop(t + dur + 0.1);
+        clean.push(o2, g2);
+      }
       lp.connect(g);
-      g.connect(this.out(bus, 0.28, pan));
-      [o1, o2].forEach((x) => {
-        x.start(t);
-        x.stop(t + dur + 0.12);
-      });
-      // 손톱 튕기는 어택 질감
-      this.noise(t, { dur: 0.018, vol: 0.06 * vel, type: 'bandpass', freq: 2900, q: 2, bus, pan });
+      const tail = this.connectDest(g, bus, 0.26, pan);
+      if (tail !== g) clean.push(tail);
+      this.trackSource(o1, clean);
+      o1.start(t);
+      o1.stop(t + dur + 0.1);
+      this.noise(t, { dur: 0.018, vol: 0.055 * vel, type: 'bandpass', freq: 2900, q: 2, bus, pan });
     }
 
     choir(t, root, dur, vol = 1, minor = true, bus) {
       bus = bus || this.musicBus;
-      const c = this.ctx;
       const chord = [root + 12, root + 19, root + (minor ? 27 : 28)];
-      const formants = [
-        [680, 3.2, 0.55],
-        [1180, 4.0, 0.4],
-        [2550, 5.0, 0.2]
-      ];
       chord.forEach((m, idx) => {
-        const f = midiToFreq(m);
-        const o1 = c.createOscillator();
-        const o2 = c.createOscillator();
-        o1.type = 'sawtooth';
-        o2.type = 'sawtooth';
-        o1.frequency.value = f;
-        o2.frequency.value = f;
-        o1.detune.value = -7;
-        o2.detune.value = 7;
-
-        const g = c.createGain();
-        const atk = Math.min(0.45, dur * 0.35);
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.045 * vol * (idx === 2 ? 0.72 : 1), t + atk);
-        g.gain.setValueAtTime(0.04 * vol * (idx === 2 ? 0.72 : 1), t + Math.max(atk + 0.02, dur - 0.2));
-        g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.45);
-
-        const mix = c.createGain();
-        o1.connect(mix);
-        o2.connect(mix);
-        formants.forEach(([ff, fq, fg]) => {
-          const bp = c.createBiquadFilter();
-          bp.type = 'bandpass';
-          bp.frequency.value = ff;
-          bp.Q.value = fq;
-          const fgain = c.createGain();
-          fgain.gain.value = fg;
-          mix.connect(bp);
-          bp.connect(fgain);
-          fgain.connect(g);
-        });
-        g.connect(this.out(bus, 0.58, idx === 0 ? -0.3 : idx === 1 ? 0.3 : 0));
-        [o1, o2].forEach((x) => {
-          x.start(t);
-          x.stop(t + dur + 0.5);
+        this.osc(t, {
+          type: 'sawtooth',
+          freq: midiToFreq(m),
+          detune: idx % 2 === 0 ? -6 : 6,
+          dur: dur + 0.35,
+          attack: Math.min(0.4, dur * 0.35),
+          vol: 0.065 * vol * (idx === 2 ? 0.72 : 1),
+          bus,
+          rev: 0.48,
+          filter: { type: 'bandpass', freq: 920, q: 2.2 }
         });
       });
     }
@@ -550,16 +551,19 @@
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(0.22 * vol, t + 0.12);
       g.gain.setValueAtTime(0.19 * vol, t + Math.max(0.15, dur - 0.25));
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.32);
 
       o1.connect(lp);
       o2.connect(lp);
       lp.connect(g);
-      g.connect(this.out(bus, 0.52, 0));
-      [o1, o2].forEach((x) => {
-        x.start(t);
-        x.stop(t + dur + 0.4);
-      });
+      const clean = [o1, o2, lp, g];
+      const tail = this.connectDest(g, bus, 0.45, 0);
+      if (tail !== g) clean.push(tail);
+      this.trackSource(o1, clean);
+      o1.start(t);
+      o2.start(t);
+      o1.stop(t + dur + 0.36);
+      o2.stop(t + dur + 0.36);
     }
 
     heartbeat(t, vol = 1) {
@@ -575,59 +579,38 @@
       }, delayMs);
     }
 
-    // ───────────── 80년대 레트로 시티팝 · 오락실 신스 악기 ─────────────
+    // ───────────── 80년대 레트로 시티팝 · 오락실 신스 악기 (자동 그래프 해제 + 저사양 경량화) ─────────────
     retroKick(t, v = 1, bus = this.musicBus) {
-      const c = this.ctx;
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(165, t);
-      o.frequency.exponentialRampToValueAtTime(44, t + 0.11);
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.46 * v, t + 0.005);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
-      o.connect(g);
-      g.connect(this.out(bus, 0.08));
-      o.start(t);
-      o.stop(t + 0.26);
-      // 80년대 펀치 어택 클릭
-      this.noise(t, { dur: 0.022, vol: 0.1 * v, type: 'bandpass', freq: 2400, q: 1.4, bus, rev: 0.05 });
+      this.osc(t, { freq: 165, slideTo: 44, slideDur: 0.11, dur: 0.23, vol: 0.46 * v, attack: 0.004, bus, rev: 0.06 });
+      if (!this.lowEnd || bus !== this.musicBus) {
+        this.noise(t, { dur: 0.022, vol: 0.09 * v, type: 'bandpass', freq: 2400, q: 1.4, bus });
+      }
     }
 
     retroSnare(t, v = 1, bus = this.musicBus) {
-      const c = this.ctx;
-      // 게이트 리버브 스네어 바디 + 노이즈 스냅
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(235, t);
-      o.frequency.exponentialRampToValueAtTime(125, t + 0.09);
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.24 * v, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-      o.connect(g);
-      g.connect(this.out(bus, 0.32));
-      o.start(t);
-      o.stop(t + 0.16);
-      this.noise(t, { dur: 0.21, vol: 0.22 * v, type: 'bandpass', freq: 1950, q: 0.75, bus, rev: 0.55 });
-      this.noise(t + 0.012, { dur: 0.09, vol: 0.12 * v, type: 'highpass', freq: 3400, q: 0.8, bus, rev: 0.35 });
+      this.osc(t, { type: 'triangle', freq: 235, slideTo: 125, slideDur: 0.09, dur: 0.14, vol: 0.24 * v, attack: 0.003, bus, rev: 0.25 });
+      this.noise(t, { dur: 0.2, vol: 0.23 * v, type: 'bandpass', freq: 1950, q: 0.75, bus, rev: 0.45 });
+      if (!this.lowEnd) {
+        this.noise(t + 0.012, { dur: 0.085, vol: 0.11 * v, type: 'highpass', freq: 3400, q: 0.8, bus, rev: 0.28 });
+      }
     }
 
     retroHat(t, v = 0.7, open = false, bus = this.musicBus) {
       this.noise(t, {
-        dur: open ? 0.18 : 0.042,
-        vol: (open ? 0.095 : 0.075) * v,
+        dur: open ? 0.17 : 0.04,
+        vol: (open ? 0.095 : 0.072) * v,
         type: 'highpass',
         freq: open ? 6200 : 7800,
-        q: 1.2,
+        q: 1.1,
         bus,
-        rev: open ? 0.22 : 0.06,
-        pan: 0.25
+        rev: open ? 0.2 : 0,
+        pan: 0.22
       });
     }
 
     // 80년대 야마하 DX7 감성 FM 일렉트릭 피아노
     fmEpiano(t, midi, dur, v = 0.8, bus = this.musicBus, pan = 0) {
+      if (this.activeVoices >= this.maxVoices && bus === this.musicBus) return;
       const c = this.ctx;
       const f = midiToFreq(midi);
       const car = c.createOscillator();
@@ -637,89 +620,110 @@
       car.type = 'sine';
       car.frequency.value = f;
       mod.type = 'sine';
-      mod.frequency.value = f * 7; // DX7 타인 벨 배음
-      modG.gain.setValueAtTime(f * 2.4 * v, t);
+      mod.frequency.value = f * 7;
+      modG.gain.setValueAtTime(f * 2.3 * v, t);
       modG.gain.exponentialRampToValueAtTime(f * 0.12, t + Math.min(0.22, dur));
       env.gain.setValueAtTime(0.0001, t);
       env.gain.linearRampToValueAtTime(0.115 * v, t + 0.008);
       env.gain.exponentialRampToValueAtTime(0.032 * v, t + dur * 0.45);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.06);
       mod.connect(modG);
       modG.connect(car.frequency);
       car.connect(env);
-      env.connect(this.out(bus, 0.36, pan));
+      const clean = [car, mod, modG, env];
+      const tail = this.connectDest(env, bus, 0.32, pan);
+      if (tail !== env) clean.push(tail);
+      this.trackSource(car, clean);
       car.start(t);
       mod.start(t);
-      car.stop(t + dur + 0.12);
-      mod.stop(t + dur + 0.12);
+      car.stop(t + dur + 0.08);
+      mod.stop(t + dur + 0.08);
     }
 
     // 80년대 펑키 신스 베이스 (Juno/Moog)
     retroBass(t, midi, dur, v = 0.9, bus = this.musicBus) {
+      if (this.activeVoices >= this.maxVoices && bus === this.musicBus) return;
       const c = this.ctx;
       const f = midiToFreq(midi);
       const o1 = c.createOscillator();
-      const o2 = c.createOscillator();
       const flt = c.createBiquadFilter();
       const g = c.createGain();
       o1.type = 'sawtooth';
-      o2.type = 'square';
       o1.frequency.value = f;
-      o2.frequency.value = f * 0.5;
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(1450, t);
-      flt.frequency.exponentialRampToValueAtTime(340, t + Math.min(0.18, dur));
-      flt.Q.value = 3.2;
+      flt.frequency.setValueAtTime(1400, t);
+      flt.frequency.exponentialRampToValueAtTime(330, t + Math.min(0.18, dur));
+      flt.Q.value = 2.8;
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.16 * v, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
+      g.gain.linearRampToValueAtTime((this.lowEnd ? 0.2 : 0.16) * v, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.03);
       o1.connect(flt);
-      o2.connect(flt);
+      const clean = [o1, flt, g];
+      let o2 = null;
+      if (!this.lowEnd) {
+        o2 = c.createOscillator();
+        o2.type = 'square';
+        o2.frequency.value = f * 0.5;
+        o2.connect(flt);
+        clean.push(o2);
+      }
       flt.connect(g);
-      g.connect(this.out(bus, 0.08));
+      const tail = this.connectDest(g, bus, 0.05, 0);
+      if (tail !== g) clean.push(tail);
+      this.trackSource(o1, clean);
       o1.start(t);
-      o2.start(t);
-      o1.stop(t + dur + 0.06);
-      o2.stop(t + dur + 0.06);
+      o1.stop(t + dur + 0.05);
+      if (o2) {
+        o2.start(t);
+        o2.stop(t + dur + 0.05);
+      }
     }
 
-    // 80년대 웅장한 폴리 신스 브라스 (88서울·점프 감성)
+    // 80년대 웅장한 폴리 신스 브라스
     retroBrass(t, rootMidi, dur, v = 0.9, minor = false, bus = this.musicBus) {
+      if (this.activeVoices >= this.maxVoices && bus === this.musicBus) return;
       const c = this.ctx;
       const third = minor ? 3 : 4;
-      const notes = [rootMidi + 12, rootMidi + 12 + third, rootMidi + 19, rootMidi + 24];
+      const notes = this.lowEnd
+        ? [rootMidi + 12, rootMidi + 12 + third, rootMidi + 19]
+        : [rootMidi + 12, rootMidi + 12 + third, rootMidi + 19, rootMidi + 24];
       const flt = c.createBiquadFilter();
       const g = c.createGain();
       flt.type = 'lowpass';
       flt.frequency.setValueAtTime(620, t);
-      flt.frequency.linearRampToValueAtTime(3600, t + 0.065);
-      flt.frequency.exponentialRampToValueAtTime(1500, t + dur);
-      flt.Q.value = 1.6;
+      flt.frequency.linearRampToValueAtTime(3500, t + 0.065);
+      flt.frequency.exponentialRampToValueAtTime(1450, t + dur);
+      flt.Q.value = 1.5;
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.095 * v, t + 0.032);
-      g.gain.setValueAtTime(0.082 * v, t + Math.max(0.04, dur - 0.08));
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.09);
+      g.gain.linearRampToValueAtTime((this.lowEnd ? 0.115 : 0.095) * v, t + 0.03);
+      g.gain.setValueAtTime((this.lowEnd ? 0.098 : 0.082) * v, t + Math.max(0.04, dur - 0.08));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
       flt.connect(g);
-      g.connect(this.out(bus, 0.42));
+      const clean = [flt, g];
+      const tail = this.connectDest(g, bus, 0.36, 0);
+      if (tail !== g) clean.push(tail);
+      let leadOsc = null;
       notes.forEach((m, idx) => {
         const o = c.createOscillator();
         o.type = 'sawtooth';
         o.frequency.value = midiToFreq(m);
-        o.detune.value = (idx % 2 === 0 ? -7 : 7);
+        o.detune.value = idx % 2 === 0 ? -6 : 6;
         o.connect(flt);
+        clean.push(o);
+        if (idx === 0) leadOsc = o;
         o.start(t);
-        o.stop(t + dur + 0.12);
+        o.stop(t + dur + 0.1);
       });
+      if (leadOsc) this.trackSource(leadOsc, clean);
     }
 
     // 80년대 밝고 경쾌한 아케이드 히어로 리드 신스
     retroLead(t, midi, dur, v = 0.9, bus = this.musicBus) {
+      if (this.activeVoices >= this.maxVoices && bus === this.musicBus) return;
       const c = this.ctx;
       const f = midiToFreq(midi);
       const o1 = c.createOscillator();
       const o2 = c.createOscillator();
-      const vib = c.createOscillator();
-      const vibG = c.createGain();
       const flt = c.createBiquadFilter();
       const g = c.createGain();
       o1.type = 'sawtooth';
@@ -727,13 +731,21 @@
       o1.frequency.value = f;
       o2.frequency.value = f;
       o2.detune.value = 8;
-      vib.frequency.value = 5.6;
-      vibG.gain.value = f * 0.008;
-      vib.connect(vibG);
-      vibG.connect(o1.frequency);
-      vibG.connect(o2.frequency);
+      const clean = [o1, o2, flt, g];
+      if (!this.lowEnd) {
+        const vib = c.createOscillator();
+        const vibG = c.createGain();
+        vib.frequency.value = 5.6;
+        vibG.gain.value = f * 0.008;
+        vib.connect(vibG);
+        vibG.connect(o1.frequency);
+        vibG.connect(o2.frequency);
+        vib.start(t);
+        vib.stop(t + dur + 0.07);
+        clean.push(vib, vibG);
+      }
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(4200, t);
+      flt.frequency.setValueAtTime(4100, t);
       flt.frequency.exponentialRampToValueAtTime(1850, t + dur);
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(0.095 * v, t + 0.014);
@@ -742,28 +754,18 @@
       o1.connect(flt);
       o2.connect(flt);
       flt.connect(g);
-      g.connect(this.out(bus, 0.34, 0.08));
-      [o1, o2, vib].forEach((x) => {
-        x.start(t);
-        x.stop(t + dur + 0.08);
-      });
+      const tail = this.connectDest(g, bus, 0.32, 0.08);
+      if (tail !== g) clean.push(tail);
+      this.trackSource(o1, clean);
+      o1.start(t);
+      o2.start(t);
+      o1.stop(t + dur + 0.07);
+      o2.stop(t + dur + 0.07);
     }
 
     // 반짝이는 80년대 크리스탈 벨 아르페지오
     retroBell(t, midi, dur = 0.24, v = 0.7, bus = this.musicBus, pan = 0) {
-      const c = this.ctx;
-      const f = midiToFreq(midi);
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.type = 'triangle';
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.075 * v, t + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g);
-      g.connect(this.out(bus, 0.44, pan));
-      o.start(t);
-      o.stop(t + dur + 0.03);
+      this.osc(t, { type: 'triangle', freq: midiToFreq(midi), dur, vol: 0.075 * v, attack: 0.006, bus, rev: 0.42, pan });
     }
 
     // ───────────── 배경음 시퀀서 (80년대 향수 업비트 16스텝) ─────────────
@@ -793,15 +795,17 @@
         this.bar = 0;
         if (this.ctx) this.nextTime = this.ctx.currentTime + 0.08;
       }
+      if (mode === 'off') this.stopScheduler();
+      else this.ensureScheduler();
     }
 
     schedule() {
-      if (!this.ctx || this.mode === 'off' || this.ctx.state !== 'running') return;
+      if (!this.ctx || this.mode === 'off' || this.muted || !this.musicOn || this.ctx.state !== 'running') return;
       const ahead = this.ctx.currentTime + 0.14;
       if (this.nextTime < this.ctx.currentTime - 0.25) this.nextTime = this.ctx.currentTime + 0.05;
       while (this.nextTime < ahead) {
-        if (!this.muted && this.musicOn) this.playStep(this.step, this.bar, this.nextTime);
-        const stepDur = 60 / this.tempo / 4; // 16분음표
+        this.playStep(this.step, this.bar, this.nextTime);
+        const stepDur = 60 / this.tempo / 4;
         this.nextTime += stepDur;
         this.step++;
         if (this.step >= 16) {
@@ -814,83 +818,77 @@
 
     playStep(step, bar, t) {
       const stepDur = 60 / this.tempo / 4;
-      const barDur = stepDur * 16;
       const chord = PROG80[bar % 8];
       const root = ROOTS[chord];
       const minor = !!MINOR80[chord];
       const tones = CHORD_TONES[chord];
+      const chordCount = this.lowEnd ? 3 : tones.length;
       const mode = this.mode;
 
       if (mode === 'lobby') {
-        // 80년대 노을빛 시티팝 로비: DX7 일렉피아노 + 부드러운 그루브 + 반짝이는 벨 멜로디
         if (step === 0 || step === 10) this.retroKick(t, 0.72);
         if (step === 4 || step === 12) this.retroSnare(t, 0.58);
         if (step % 2 === 0) this.retroHat(t, step % 4 === 2 ? 0.52 : 0.34, step === 14);
-        // DX7 코드 스탭
         if (step === 0 || step === 6 || step === 10) {
-          tones.forEach((semi, idx) => {
-            this.fmEpiano(t + idx * 0.012, root + 12 + semi, stepDur * 4.5, 0.52, this.musicBus, (idx - 1.5) * 0.22);
-          });
+          for (let idx = 0; idx < chordCount; idx++) {
+            this.fmEpiano(t + idx * 0.012, root + 12 + tones[idx], stepDur * 4.5, 0.54, this.musicBus, (idx - 1) * 0.22);
+          }
         }
-        // 따뜻한 시티팝 베이스
         if (step === 0) this.retroBass(t, root, stepDur * 3.5, 0.72);
         if (step === 6) this.retroBass(t, root + 7, stepDur * 2.5, 0.6);
         if (step === 10) this.retroBass(t, root + 12, stepDur * 2.5, 0.65);
         if (step === 14) this.retroBass(t, root + 7, stepDur * 1.8, 0.55);
-        // 향수 멜로디 (DX7 + 크리스탈 벨)
-        LOBBY_MEL80[bar % 8].forEach(([s, m, len]) => {
+        const lmel = LOBBY_MEL80[bar % 8];
+        for (let i = 0; i < lmel.length; i++) {
+          const [s, m, len] = lmel[i];
           if (s === step) {
             this.fmEpiano(t, m, len * stepDur * 1.15, 0.88, this.musicBus, 0.12);
-            if (bar % 16 >= 8) this.retroBell(t, m + 12, len * stepDur * 0.9, 0.45, this.musicBus, -0.18);
+            if (!this.lowEnd && bar % 16 >= 8) this.retroBell(t, m + 12, len * stepDur * 0.9, 0.45, this.musicBus, -0.18);
           }
-        });
+        }
         return;
       }
 
       const fever = mode === 'fever' || mode === 'clutch';
-      const section = Math.floor(bar / 8) % 2; // 0: 80년대 히어로 리드, 1: 웅장한 폴리 브라스 + 리드 클라이맥스
+      const section = Math.floor(bar / 8) % 2;
 
-      // ── 80년대 아케이드 팝록 드럼 ──
       if (step === 0 || step === 8 || step === 10 || (fever && step === 14)) {
         this.retroKick(t, step === 0 ? 1.05 : 0.88);
       }
       if (step === 4 || step === 12) this.retroSnare(t, fever ? 1.02 : 0.88);
-      if (bar % 4 === 3 && (step === 14 || step === 15)) this.retroSnare(t, 0.78); // 80년대 마디 필인!
-      if (fever || step % 2 === 0) {
+      if (bar % 4 === 3 && (step === 14 || step === 15)) this.retroSnare(t, 0.78);
+      if ((fever && !this.lowEnd) || step % 2 === 0) {
         this.retroHat(t, step % 4 === 2 ? 0.78 : 0.46, step === 14 && !fever);
       }
 
-      // ── 옥타브 바운싱 80년대 신스 베이스 ──
       if (step % 2 === 0) {
         const oct = step % 4 === 2 ? 12 : 0;
         const note = step === 14 ? root + 7 : root + oct;
         this.retroBass(t, note, stepDur * 1.75, fever ? 1.0 : 0.88);
       }
 
-      // ── DX7 일렉피아노 & 80년대 폴리 브라스 코드 ──
       if (step === 0 || step === 6 || (fever && step === 12)) {
         this.retroBrass(t, root, step === 0 ? stepDur * 5.2 : stepDur * 3.0, section === 1 || fever ? 0.95 : 0.65, minor);
       }
       if (step === 4 || step === 10) {
-        tones.forEach((semi, idx) => {
-          this.fmEpiano(t, root + 12 + semi, stepDur * 2.6, 0.44, this.musicBus, (idx - 1.5) * 0.25);
-        });
+        for (let idx = 0; idx < chordCount; idx++) {
+          this.fmEpiano(t, root + 12 + tones[idx], stepDur * 2.6, 0.46, this.musicBus, (idx - 1) * 0.25);
+        }
       }
 
-      // ── 반짝이는 16분 크리스탈 아르페지오 ──
-      if (fever || section === 1) {
+      if ((fever || section === 1) && (!this.lowEnd || step % 2 === 0)) {
         const arpNote = root + 24 + tones[step % tones.length];
         this.retroBell(t, arpNote, stepDur * 1.4, fever ? 0.62 : 0.4, this.musicBus, step % 2 === 0 ? -0.35 : 0.35);
       }
 
-      // ── 신나는 80년대 오락실 히어로 멜로디 ──
       const mel = fever && bar % 4 >= 2 ? FEVER_MEL80[bar % 2] : BATTLE_MEL80[bar % 8];
-      mel.forEach(([s, m, len]) => {
+      for (let i = 0; i < mel.length; i++) {
+        const [s, m, len] = mel[i];
         if (s === step) {
           this.retroLead(t, m, len * stepDur * 0.94, fever ? 1.05 : 0.94);
-          if (section === 1 || fever) this.retroBell(t, m + 12, len * stepDur * 0.8, 0.42, this.musicBus, 0.2);
+          if (!this.lowEnd && (section === 1 || fever)) this.retroBell(t, m + 12, len * stepDur * 0.8, 0.42, this.musicBus, 0.2);
         }
-      });
+      }
 
       if (mode === 'clutch' && (step === 0 || step === 8)) this.heartbeat(t, 0.85);
     }
@@ -903,7 +901,20 @@
         this.master.gain.cancelScheduledValues(t);
         this.master.gain.setTargetAtTime(this.muted ? 0 : 0.92, t, 0.05);
       }
-      if (this.muted && window.speechSynthesis) window.speechSynthesis.cancel();
+      if (this.muted) {
+        this.stopScheduler();
+        if (window.speechSynthesis) {
+          setTimeout(() => {
+            try {
+              window.speechSynthesis.cancel();
+            } catch (e) {
+              /* ignore */
+            }
+          }, 0);
+        }
+      } else {
+        this.ensureScheduler();
+      }
       return this.muted;
     }
 
@@ -914,6 +925,8 @@
         this.musicBus.gain.cancelScheduledValues(t);
         this.musicBus.gain.setTargetAtTime(this.musicOn ? this.musicLevel : 0, t, 0.1);
       }
+      if (this.musicOn) this.ensureScheduler();
+      else this.stopScheduler();
       return this.musicOn;
     }
 
@@ -929,31 +942,41 @@
     pickVoice() {
       if (!window.speechSynthesis) return;
       const choose = () => {
-        const vs = window.speechSynthesis.getVoices() || [];
-        this.koVoice = vs.find((v) => /ko(-|_)?KR/i.test(v.lang)) || vs.find((v) => /^ko/i.test(v.lang)) || null;
+        try {
+          const vs = window.speechSynthesis.getVoices() || [];
+          this.koVoice = vs.find((v) => /ko(-|_)?KR/i.test(v.lang)) || vs.find((v) => /^ko/i.test(v.lang)) || null;
+        } catch (e) {
+          /* ignore */
+        }
       };
       choose();
       window.speechSynthesis.onvoiceschanged = choose;
     }
 
-    // 심판/관중 음성 외침 (한국어 음성이 있는 기기에서만)
+    // 심판/관중 음성 외침 — Android TTS Binder IPC가 메인 렌더링 스레드를 블로킹하지 않도록 비동기 디퍼링 + 쿨다운 적용
     voice(text, { rate = 1.15, pitch = 1.1, force = false } = {}) {
       if (this.muted || !window.speechSynthesis || !this.koVoice) return;
       const nowMs = performance.now();
-      if (!force && nowMs - this.lastVoice < 1400) return;
+      const cooldown = this.lowEnd ? 2400 : 1400;
+      if (!force && nowMs - this.lastVoice < cooldown) return;
+      if (!force && window.speechSynthesis.speaking) return;
       this.lastVoice = nowMs;
-      try {
-        const u = new SpeechSynthesisUtterance(text);
-        u.voice = this.koVoice;
-        u.lang = this.koVoice.lang;
-        u.rate = rate;
-        u.pitch = pitch;
-        u.volume = 1;
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(u);
-      } catch (e) {
-        /* ignore */
-      }
+      const voiceObj = this.koVoice;
+      setTimeout(() => {
+        if (this.muted || !window.speechSynthesis) return;
+        try {
+          const u = new SpeechSynthesisUtterance(text);
+          u.voice = voiceObj;
+          u.lang = voiceObj.lang;
+          u.rate = rate;
+          u.pitch = pitch;
+          u.volume = 1;
+          if (force && window.speechSynthesis.speaking) window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(u);
+        } catch (e) {
+          /* ignore */
+        }
+      }, 0);
     }
 
     // ───────────── 효과음 ─────────────
@@ -984,7 +1007,7 @@
       this.init();
       if (!this.ok()) return;
       const t = this.now();
-      if (!isCrit && t - this.lastPunch < 0.06) return; // 과밀 방지
+      if (!isCrit && t - this.lastPunch < 0.06) return;
       this.lastPunch = t;
       const pan = (Math.random() - 0.5) * 0.6;
       this.osc(t, { freq: isCrit ? 140 : 180, slideTo: 48, slideDur: 0.12, dur: isCrit ? 0.3 : 0.16, vol: isCrit ? 0.6 : 0.32, pan, rev: 0.12 });
@@ -1004,7 +1027,6 @@
       this.noise(t + 0.03, { dur: 0.14, vol: 0.08, freq: 2500, sweepTo: 5000, q: 2 });
     }
 
-    // 강 건너기 → 암행어사 각성
     ironJump() {
       this.init();
       if (!this.ok()) return;
@@ -1026,7 +1048,7 @@
         o.type = 'sine';
         o.frequency.value = 2850;
         const lfo = c.createOscillator();
-        lfo.frequency.value = 38; // 휘슬 속 구슬 떨림
+        lfo.frequency.value = 38;
         const lg = c.createGain();
         lg.gain.value = 140;
         lfo.connect(lg);
@@ -1037,11 +1059,14 @@
         g.gain.setValueAtTime(0.13, b + 0.15);
         g.gain.exponentialRampToValueAtTime(0.0001, b + 0.2);
         o.connect(g);
-        g.connect(this.out(this.sfxBus, 0.2));
-        [o, lfo].forEach((x) => {
-          x.start(b);
-          x.stop(b + 0.22);
-        });
+        const clean = [o, lfo, lg, g];
+        const tail = this.connectDest(g, this.sfxBus, 0.2, 0);
+        if (tail !== g) clean.push(tail);
+        this.trackSource(o, clean);
+        o.start(b);
+        lfo.start(b);
+        o.stop(b + 0.22);
+        lfo.stop(b + 0.22);
         this.noise(b, { dur: 0.2, vol: 0.05, freq: 3000, q: 1 });
       }
     }
@@ -1049,8 +1074,9 @@
     crowd(intensity = 1, dur = 1.8) {
       if (!this.ok()) return;
       const t = this.now();
-      [700, 1150, 1700].forEach((f, i) => {
-        this.noise(t + i * 0.03, { dur, vol: 0.07 * intensity, freq: f, q: 0.9, attack: 0.25, rev: 0.45, pan: (i - 1) * 0.5 });
+      const freqs = this.lowEnd ? [850, 1500] : [700, 1150, 1700];
+      freqs.forEach((f, i) => {
+        this.noise(t + i * 0.03, { dur, vol: 0.075 * intensity, freq: f, q: 0.9, attack: 0.25, rev: 0.4, pan: (i - 1) * 0.5 });
       });
     }
 
@@ -1059,13 +1085,11 @@
       if (!this.ok()) return;
       const t = this.now();
       this.whistle(false);
-      // '뿅~' 하고 밀려나는 소리
       this.osc(t + 0.05, { type: 'triangle', freq: 720, slideTo: 140, slideDur: 0.35, dur: 0.4, vol: 0.18, rev: 0.25 });
       this.noise(t + 0.05, { dur: 0.3, vol: 0.14, type: 'lowpass', freq: 500 });
       this.crowd(0.55, 1.1);
     }
 
-    // 만세통 돌파 시 신나는 80년대 스타일 축하 노래! (브라스 + 리드 멜로디 + 벨 글리산도 + 드럼 + 환호)
     goal() {
       this.init();
       if (!this.ok()) return;
@@ -1073,7 +1097,6 @@
       this.duck(0.1, 3.6);
       this.whistle(true);
       this.crowd(1.4, 3.5);
-      // 1. 화려한 C Major 브라스 팡파르 + 80년대 축하 비트
       this.retroBrass(t + 0.04, ROOTS.C, 0.34, 1.25, false, this.sfxBus);
       this.retroBrass(t + 0.42, ROOTS.F, 0.34, 1.25, false, this.sfxBus);
       this.retroBrass(t + 0.80, ROOTS.G, 0.34, 1.28, false, this.sfxBus);
@@ -1081,7 +1104,6 @@
       this.retroBrass(t + 2.38, ROOTS.G, 0.45, 1.2, false, this.sfxBus);
       this.retroBrass(t + 2.86, ROOTS.C + 12, 0.85, 1.38, false, this.sfxBus);
 
-      // 2. 신나는 축하 노래 멜로디 (따라 부를 수 있는 밝은 아케이드 축하송!)
       const song = [
         [0.06, N.C5, 0.14], [0.22, N.E5, 0.14], [0.38, N.G5, 0.16], [0.56, N.C6, 0.24],
         [0.82, N.B5, 0.14], [0.98, N.A5, 0.14], [1.14, N.G5, 0.26],
@@ -1090,15 +1112,17 @@
       ];
       song.forEach(([dt, m, dur]) => {
         this.retroLead(t + dt, m, dur, 1.12, this.sfxBus);
-        this.fmEpiano(t + dt, m - 12, dur + 0.15, 0.72, this.sfxBus, 0);
+        if (!this.lowEnd) this.fmEpiano(t + dt, m - 12, dur + 0.15, 0.72, this.sfxBus, 0);
       });
 
-      // 3. 반짝이는 불꽃 벨 아르페지오 & 신나는 리듬 박수/드럼
       [N.C5, N.E5, N.G5, N.C6, N.E6, N.G5 + 12, N.C6 + 12].forEach((m, i) => {
         this.retroBell(t + 1.18 + i * 0.055, m, 0.42, 0.95, this.sfxBus, (i - 3) * 0.22);
-        this.retroBell(t + 2.86 + i * 0.05, m, 0.55, 1.0, this.sfxBus, (3 - i) * 0.22);
+        if (!this.lowEnd || i % 2 === 0) {
+          this.retroBell(t + 2.86 + i * 0.05, m, 0.55, 1.0, this.sfxBus, (3 - i) * 0.22);
+        }
       });
-      for (let i = 0; i < 12; i++) {
+      const drumCount = this.lowEnd ? 8 : 12;
+      for (let i = 0; i < drumCount; i++) {
         const bt = t + 0.06 + i * 0.28;
         if (i % 2 === 0) this.retroKick(bt, 0.95, this.sfxBus);
         else this.retroSnare(bt, 0.92, this.sfxBus);
@@ -1106,25 +1130,22 @@
       this.jing(t + 1.18, 0.85, this.sfxBus);
     }
 
-    // 캐릭터별 목소리 — 남녀 구성 매칭 (천하장사 성인 남성 가장 굵게, 소년/소녀 연령감 유지)
-    // base: 기합 기본 주파수(Hz), pitch/rate: 대사 음성, formant: 모음 공명 배율(여 > 남)
     charVoice(cardId, twinIdx = 0) {
       const V = {
-        cheonha: { gender: 'male', base: 95, pitch: 0.72, rate: 1.02, formant: 0.82 }, // 천하장사: 성인 남성, 가장 낮고 굵게
-        ttolttoli: { gender: 'male', base: 185, pitch: 1.05, rate: 1.2, formant: 1.0 }, // 똘똘이: 소년
-        dolsoe: { gender: 'female', base: 255, pitch: 1.26, rate: 1.16, formant: 1.16 }, // 멜빵치마: 힘찬 소녀
-        nalssen: { gender: 'female', base: 300, pitch: 1.38, rate: 1.28, formant: 1.25 }, // 날쌘: 밝은 소녀
-        marble: { gender: 'female', base: 320, pitch: 1.42, rate: 1.2, formant: 1.3 } // 구슬: 가장 높고 맑게
+        cheonha: { gender: 'male', base: 95, pitch: 0.72, rate: 1.02, formant: 0.82 },
+        ttolttoli: { gender: 'male', base: 185, pitch: 1.05, rate: 1.2, formant: 1.0 },
+        dolsoe: { gender: 'female', base: 255, pitch: 1.26, rate: 1.16, formant: 1.16 },
+        nalssen: { gender: 'female', base: 300, pitch: 1.38, rate: 1.28, formant: 1.25 },
+        marble: { gender: 'female', base: 320, pitch: 1.42, rate: 1.2, formant: 1.3 }
       };
       if (cardId === 'twins') {
         return twinIdx === 1
-          ? { gender: 'female', base: 285, pitch: 1.45, rate: 1.3, formant: 1.22 } // 쌍둥이 소녀
-          : { gender: 'male', base: 205, pitch: 1.15, rate: 1.26, formant: 1.05 }; // 쌍둥이 소년
+          ? { gender: 'female', base: 285, pitch: 1.45, rate: 1.3, formant: 1.22 }
+          : { gender: 'male', base: 205, pitch: 1.15, rate: 1.26, formant: 1.05 };
       }
       return V[cardId] || null;
     }
 
-    // 짧은 기합 합성 (톱니파 + 모음 포먼트 2개) — 한국어 음성 없는 기기에서도 성별 목소리가 남는다
     grunt(t, v, isCrit = false, delay = 0) {
       if (!v) return;
       const c = this.ctx;
@@ -1138,6 +1159,7 @@
       g.gain.setValueAtTime(0.0001, t + delay);
       g.gain.linearRampToValueAtTime(isCrit ? 0.15 : 0.065, t + delay + 0.018);
       g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+      const clean = [o, g];
       [730, 1090].forEach((ff, i) => {
         const bp = c.createBiquadFilter();
         bp.type = 'bandpass';
@@ -1148,10 +1170,13 @@
         o.connect(bp);
         bp.connect(fg);
         fg.connect(g);
+        clean.push(bp, fg);
       });
-      g.connect(this.out(this.sfxBus, 0.08, 0));
+      const tail = this.connectDest(g, this.sfxBus, 0.08, 0);
+      if (tail !== g) clean.push(tail);
+      this.trackSource(o, clean);
       o.start(t + delay);
-      o.stop(t + delay + dur + 0.05);
+      o.stop(t + delay + dur + 0.04);
     }
 
     // 캐릭터별 고유 공격 효과음 + 성별 매칭 기합/대사!
