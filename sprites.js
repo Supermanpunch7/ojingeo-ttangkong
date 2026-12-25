@@ -11,7 +11,7 @@ window.CARD_CATALOG = [
     cost: 3,
     type: 'unit',
     role: '초고속 러너',
-    desc: '포니테일 휘날리는 빠른 발 날쌘! 삼각형 밑 목을 건너 각성, [보] 상대로 2.15배 크리티컬!',
+    desc: '양갈래 머리·파랑 멜빵치마 휘날리는 빠른 발 날쌘! 삼각형 밑 목을 건너 각성, [보] 상대로 2.15배 크리티컬!',
     hp: 580,
     dmg: 86,
     speed: 0.145,
@@ -105,7 +105,7 @@ window.CARD_CATALOG = [
     cost: 2,
     type: 'unit',
     role: '2인 속공',
-    desc: '가벼운 2코스트 남녀 쌍둥이 2인조! 양갈래로 튀어나가 상대를 교란합니다.',
+    desc: '가벼운 2코스트 남녀 쌍둥이 2인조! 소녀는 양갈래 머리·청록 멜빵치마로 튀어나가 상대를 교란합니다.',
     hp: 340,
     dmg: 60,
     speed: 0.152,
@@ -200,15 +200,24 @@ window.getCardSVG = function (cardId) {
           <line x1="18" y1="20" x2="40" y2="45" stroke="#95a5a6" stroke-width="3"/>
           <circle cx="13" cy="50" r="5.5" fill="none" stroke="#2c3e50" stroke-width="2.6"/>
           <circle cx="17" cy="18" r="5.5" fill="none" stroke="#2c3e50" stroke-width="2.6"/>
-          <path d="M53 24 C61 28, 62 40, 57 48 C54 40, 52 32, 50 27 Z" fill="#2b1a0e"/>
+          <path d="M34 28 C31 36, 31 44, 34 49 L37 49 C35 42, 35 35, 36 29 Z" fill="#2b1a0e"/>
+          <path d="M54 28 C57 36, 57 44, 54 49 L51 49 C53 42, 53 35, 52 29 Z" fill="#2b1a0e"/>
           <circle cx="44" cy="34" r="11" fill="#f3c69f"/>
-          <path d="M32 31 C33 19, 55 19, 56 31 Z" fill="#1e824c"/>
-          <path d="M52 21 l6 -4 l-1 7 Z M52 21 l-6 -4 l1 7 Z" fill="#e74c3c"/>
-          <path d="M44 31 L58 33 L55 28 Z" fill="#16663b"/>
+          <path d="M33 31 C34 20, 54 20, 55 31 C50 25, 38 25, 33 31 Z" fill="#2b1a0e"/>
+          <path d="M35 25 l-6 -4 l1 7 Z M53 25 l6 -4 l-1 7 Z" fill="#e74c3c"/>
           <circle cx="41" cy="35" r="1.5" fill="#1b0f06" stroke="none"/>
           <circle cx="48" cy="35" r="1.5" fill="#1b0f06" stroke="none"/>
+          <ellipse cx="37" cy="38" rx="2" ry="1.2" fill="rgba(255,110,110,0.5)" stroke="none"/>
+          <ellipse cx="51" cy="38" rx="2" ry="1.2" fill="rgba(255,110,110,0.5)" stroke="none"/>
           <path d="M42 40 Q45 43 48 40" fill="none" stroke-width="1.8"/>
-          <rect x="37" y="45" width="14" height="12" rx="3" fill="#e56b9f"/>
+          <path d="M37 45 L51 45 L51 49 L37 49 Z" fill="#ffd54f"/>
+          <path d="M37 48 L51 48 L56 60 L32 60 Z" fill="#3f51b5"/>
+          <path d="M41 49 L39 59 M44 49 L44 60 M47 49 L49 59" fill="none" stroke="#7986cb" stroke-width="1.4"/>
+          <rect x="36" y="47" width="16" height="3" rx="1.2" fill="#283593"/>
+          <line x1="39" y1="44" x2="39" y2="49" stroke="#3f51b5" stroke-width="3.4"/>
+          <line x1="49" y1="44" x2="49" y2="49" stroke="#3f51b5" stroke-width="3.4"/>
+          <circle cx="39" cy="48.5" r="1.5" fill="#f39c12" stroke="none"/>
+          <circle cx="49" cy="48.5" r="1.5" fill="#f39c12" stroke="none"/>
           <text x="41" y="27" font-size="8" fill="#fff" stroke="none" font-weight="900">✂</text>
         </g>
       </svg>`;
@@ -286,13 +295,20 @@ window.getCardSVG = function (cardId) {
           <path d="M34 30 C31 38, 31 45, 34 50 L37 50 C35 43, 35 36, 36 31 Z" fill="#2b1a0e"/>
           <path d="M52 30 C55 38, 55 45, 52 50 L49 50 C51 43, 51 36, 50 31 Z" fill="#2b1a0e"/>
           <circle cx="43" cy="33" r="9.5" fill="#f5cba7"/>
-          <path d="M34 30 C36 21, 50 21, 52 30 Z" fill="#f39c12"/>
+          <path d="M34 30 C36 21, 50 21, 52 30 C48 25, 38 25, 34 30 Z" fill="#2b1a0e"/>
           <path d="M35 25 l-5 -3 l1 6 Z M51 25 l5 -3 l-1 6 Z" fill="#e74c3c"/>
           <circle cx="40" cy="34" r="1.3" fill="#111" stroke="none"/>
           <circle cx="46" cy="34" r="1.3" fill="#111" stroke="none"/>
           <ellipse cx="37" cy="37" rx="2" ry="1.2" fill="rgba(255,110,110,0.5)" stroke="none"/>
           <ellipse cx="49" cy="37" rx="2" ry="1.2" fill="rgba(255,110,110,0.5)" stroke="none"/>
-          <rect x="37" y="43" width="12" height="12" rx="3" fill="#e67e22"/>
+          <path d="M37 42 L49 42 L49 46 L37 46 Z" fill="#e67e22"/>
+          <path d="M37 45 L49 45 L53 56 L33 56 Z" fill="#00897b"/>
+          <path d="M40 46 L38.5 55 M43 46 L43 56 M46 46 L47.5 55" fill="none" stroke="#4db6ac" stroke-width="1.3"/>
+          <rect x="36" y="44" width="14" height="3" rx="1.2" fill="#00695c"/>
+          <line x1="39" y1="41" x2="39" y2="46" stroke="#00897b" stroke-width="3"/>
+          <line x1="47" y1="41" x2="47" y2="46" stroke="#00897b" stroke-width="3"/>
+          <circle cx="39" cy="45.5" r="1.4" fill="#f39c12" stroke="none"/>
+          <circle cx="47" cy="45.5" r="1.4" fill="#f39c12" stroke="none"/>
         </g>
       </svg>`;
     case 'marble':
@@ -816,12 +832,12 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
   ctx.fill();
   ctx.restore();
 
-  // 3. Glowing Square Base Ring (아군: 연두색, 적군: 빨간색, 암행어사: 황금 강조)
+  // 3. Glowing Square Base Ring (아군: 연두색, 적군: 빨간색, 암행어사: 보라색 아우라 강조)
   ctx.save();
   const baseHalf = rPx * 0.88;
-  ctx.shadowColor = u.isIron ? '#ffea00' : ally ? '#76ff03' : '#ff1744';
-  ctx.shadowBlur = u.isIron ? 16 : 11;
-  ctx.strokeStyle = u.isIron ? '#fff176' : ally ? '#76ff03' : '#ff4d4d';
+  ctx.shadowColor = u.isIron ? '#b388ff' : ally ? '#76ff03' : '#ff1744';
+  ctx.shadowBlur = u.isIron ? 18 : 11;
+  ctx.strokeStyle = u.isIron ? '#b388ff' : ally ? '#76ff03' : '#ff4d4d';
   ctx.lineWidth = u.isIron ? 3.2 : 2.6;
   ctx.strokeRect(-baseHalf, -baseHalf * 0.65 + rPx * 0.32, baseHalf * 2, baseHalf * 1.3);
   ctx.restore();
@@ -846,8 +862,10 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
       grd.addColorStop(0, 'rgba(224, 64, 251, 0.32)');
       grd.addColorStop(1, 'rgba(224, 64, 251, 0)');
     } else if (u.isIron) {
-      grd.addColorStop(0, 'rgba(255, 234, 0, 0.36)');
-      grd.addColorStop(1, 'rgba(255, 215, 64, 0)');
+      // 암행어사 강함 = 보라색 아우라 (발밑 글씨 없이 한눈에 구분)
+      grd.addColorStop(0, 'rgba(179, 136, 255, 0.45)');
+      grd.addColorStop(0.55, 'rgba(124, 77, 255, 0.28)');
+      grd.addColorStop(1, 'rgba(124, 77, 255, 0)');
     } else {
       grd.addColorStop(0, 'rgba(0, 229, 255, 0.28)');
       grd.addColorStop(1, 'rgba(0, 229, 255, 0)');
@@ -856,7 +874,7 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.beginPath();
     ctx.arc(0, rPx * 0.1, rPx * 1.45, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = u.rageTimer > 0 ? 'rgba(224, 64, 251, 0.85)' : u.isIron ? 'rgba(255, 215, 64, 0.92)' : 'rgba(64, 224, 255, 0.85)';
+    ctx.strokeStyle = u.rageTimer > 0 ? 'rgba(224, 64, 251, 0.85)' : u.isIron ? 'rgba(179, 136, 255, 0.95)' : 'rgba(64, 224, 255, 0.85)';
     ctx.lineWidth = 2.5;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
@@ -941,12 +959,12 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
   const scale = (rPx / 17.5) * (u.isIron ? 1.15 : 1.0);
   ctx.scale(scale * squashX, scale * stretchY);
 
-  // 암행어사 각성 시 펄럭이는 황금 망토!
+  // 암행어사 각성 시 펄럭이는 보라 망토!
   if (u.isIron) {
     const capeWave = Math.sin(timeSec * 14 + u.animSeed) * 3.5;
     ctx.save();
-    ctx.fillStyle = '#ffca28';
-    ctx.strokeStyle = '#5c2c04';
+    ctx.fillStyle = '#7e57c2';
+    ctx.strokeStyle = '#311b92';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(-8, -4);
@@ -966,70 +984,132 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
   ctx.lineCap = 'round';
 
   const legSwing = speedMag > 0.005 ? Math.sin(walkPhase) * 5.4 : 0;
+  // 깽깽이(한 발): 한 발로 폴짝 뛰고 다른 다리는 접어 올린다. 암행어사는 두 발 질주.
+  const drawFeet = (fill, rx, ry, spread, baseY, swingK) => {
+    ctx.fillStyle = fill;
+    if (u.hopping) {
+      const foldLift = speedMag > 0.005 ? Math.abs(Math.sin(walkPhase)) * 2.2 : 0;
+      // 접어 올린 다리 (허벅지+정강이 접힘)
+      ctx.strokeStyle = '#1d1108';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(2.5, baseY - 5.5);
+      ctx.lineTo(7.5, baseY - 4.5 - foldLift);
+      ctx.lineTo(6.5, baseY - 0.5 - foldLift);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(7, baseY - 0.5 - foldLift, rx * 0.85, ry * 0.85, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // 땅을 딛는 한 발
+      ctx.beginPath();
+      ctx.ellipse(-1, baseY + 0.5, rx * 1.05, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.ellipse(-spread, baseY + legSwing * swingK, rx, ry, 0, 0, Math.PI * 2);
+      ctx.ellipse(spread, baseY - legSwing * swingK, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.lineWidth = 2.2;
+  };
   let headY = -11;
   let headR = 9.5;
 
   if (u.cardId === 'nalssen' || u.cardId === 'twins') {
-    // 가위 계열: 날쌘는 소녀(포니테일), 쌍둥이 쌍둥이는 남녀(소년 초록모자 / 소녀 양갈래 댕기)
+    // 가위 계열: 날쌘·쌍둥이 소녀는 양갈래 머리+멜빵치마, 쌍둥이 소년은 초록모자
     const isGirl = u.cardId === 'nalssen' || u.twinIdx === 1;
     if (isGirl) {
       const hairWave = Math.sin(timeSec * 11 + u.animSeed) * 1.6;
       ctx.fillStyle = '#2b1a0e';
       ctx.beginPath();
-      if (u.cardId === 'nalssen') {
-        // 옆으로 묶은 포니테일
-        ctx.moveTo(7, -17);
-        ctx.quadraticCurveTo(15, -13 + hairWave, 14.5, -1 + hairWave);
-        ctx.quadraticCurveTo(11, -3, 9.5, -10);
-        ctx.closePath();
-      } else {
-        // 양갈래 댕기머리
-        ctx.ellipse(-10, -4 + hairWave * 0.5, 3.2, 7.5, 0.18, 0, Math.PI * 2);
-        ctx.ellipse(10, -4 - hairWave * 0.5, 3.2, 7.5, -0.18, 0, Math.PI * 2);
-      }
+      // 양갈래 댕기머리 (날쌘·쌍둥이 소녀 공통)
+      ctx.ellipse(-10, -4 + hairWave * 0.5, 3.2, 7.5, 0.18, 0, Math.PI * 2);
+      ctx.ellipse(10, -4 - hairWave * 0.5, 3.2, 7.5, -0.18, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // 빨간 댕기 리본
+      // 빨간 댕기 리본 양쪽
       ctx.fillStyle = '#e74c3c';
       ctx.beginPath();
-      if (u.cardId === 'nalssen') {
-        ctx.moveTo(8, -17.5);
-        ctx.lineTo(13.5, -20.5);
-        ctx.lineTo(12.5, -14.5);
-        ctx.closePath();
-      } else {
-        ctx.moveTo(-9, -12);
-        ctx.lineTo(-14, -15);
-        ctx.lineTo(-13, -9);
-        ctx.closePath();
-        ctx.moveTo(9, -12);
-        ctx.lineTo(14, -15);
-        ctx.lineTo(13, -9);
-        ctx.closePath();
-      }
+      ctx.moveTo(-9, -12);
+      ctx.lineTo(-14, -15);
+      ctx.lineTo(-13, -9);
+      ctx.closePath();
+      ctx.moveTo(9, -12);
+      ctx.lineTo(14, -15);
+      ctx.lineTo(13, -9);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
     }
-    // Sneakers & Legs (with retro stripe)
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.ellipse(-5, 11 + legSwing * 0.5, 4.2, 2.7, 0, 0, Math.PI * 2);
-    ctx.ellipse(5, 11 - legSwing * 0.5, 4.2, 2.7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    // Sneakers & Legs (깽깽이는 한 발)
+    drawFeet('#ffffff', 4.2, 2.7, 5, 11, 0.5);
 
-    // Yellow Retro Track Jacket & Team Overalls (쌍둥이 소녀는 주황 재킷)
-    ctx.fillStyle = u.cardId === 'twins' && u.twinIdx === 1 ? '#ffb74d' : '#ffd54f';
-    ctx.beginPath();
-    ctx.roundRect(-9.5, -4.5, 19, 12.5, 4.5);
-    ctx.fill();
-    ctx.stroke();
+    if (isGirl) {
+      // 멜빵치마: 날쌘 노랑 상의+파랑 치마 / 쌍둥이 소녀 주황 상의+청록 치마 (돌격이 팀색 치마와 구분)
+      const topColor = u.cardId === 'nalssen' ? '#ffd54f' : '#ffb74d';
+      const skirtColor = u.cardId === 'nalssen' ? '#3f51b5' : '#00897b';
+      const skirtDark = u.cardId === 'nalssen' ? '#283593' : '#00695c';
+      ctx.fillStyle = topColor;
+      ctx.beginPath();
+      ctx.roundRect(-9.5, -4.5, 19, 8, 4.5);
+      ctx.fill();
+      ctx.stroke();
+      // 아래로 퍼지는 치마
+      ctx.fillStyle = skirtColor;
+      ctx.beginPath();
+      ctx.moveTo(-8, 1);
+      ctx.lineTo(8, 1);
+      ctx.lineTo(12.5, 11.5);
+      ctx.lineTo(-12.5, 11.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 치마 주름 + 허리띠
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-4, 2.5);
+      ctx.lineTo(-6, 10.5);
+      ctx.moveTo(0, 2.5);
+      ctx.lineTo(0, 11);
+      ctx.moveTo(4, 2.5);
+      ctx.lineTo(6, 10.5);
+      ctx.stroke();
+      ctx.fillStyle = skirtDark;
+      ctx.fillRect(-8, 1, 16, 2.4);
+      // 멜빵 어깨끈 + 단추
+      ctx.strokeStyle = skirtColor;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-5.5, -4);
+      ctx.lineTo(-5.5, 1.5);
+      ctx.moveTo(5.5, -4);
+      ctx.lineTo(5.5, 1.5);
+      ctx.stroke();
+      ctx.fillStyle = '#f39c12';
+      ctx.beginPath();
+      ctx.arc(-5.5, 1.8, 1.6, 0, Math.PI * 2);
+      ctx.arc(5.5, 1.8, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#1d1108';
+      ctx.lineWidth = 2.2;
+    } else {
+      // 쌍둥이 소년: 노랑 재킷 + 팀색 멜빵바지
+      ctx.fillStyle = '#ffd54f';
+      ctx.beginPath();
+      ctx.roundRect(-9.5, -4.5, 19, 12.5, 4.5);
+      ctx.fill();
+      ctx.stroke();
 
-    ctx.fillStyle = ally ? '#2e7d32' : '#c0392b';
-    ctx.beginPath();
-    ctx.roundRect(-7.2, 0, 14.4, 10, 3);
-    ctx.fill();
-    ctx.stroke();
+      ctx.fillStyle = ally ? '#2e7d32' : '#c0392b';
+      ctx.beginPath();
+      ctx.roundRect(-7.2, 0, 14.4, 10, 3);
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Swinging arms
     ctx.fillStyle = '#f5cba7';
@@ -1046,15 +1126,26 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.fill();
     ctx.stroke();
 
-    // Cap
-    ctx.fillStyle = u.cardId === 'twins' && u.twinIdx === 1 ? '#f57c00' : '#1e824c';
-    ctx.beginPath();
-    ctx.arc(0, -13, 9.9, Math.PI, 0);
-    ctx.lineTo(13.5, -11);
-    ctx.lineTo(-10, -13);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    if (isGirl) {
+      // 양갈래 머리 윗부분 (모자 없이 댕기가 보이게)
+      ctx.fillStyle = '#2b1a0e';
+      ctx.beginPath();
+      ctx.arc(0, -13, 9.9, Math.PI, 0);
+      ctx.quadraticCurveTo(0, -16.5, -9.9, -13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // 쌍둥이 소년 초록 모자
+      ctx.fillStyle = '#1e824c';
+      ctx.beginPath();
+      ctx.arc(0, -13, 9.9, Math.PI, 0);
+      ctx.lineTo(13.5, -11);
+      ctx.lineTo(-10, -13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Rosy cheeks, eyes & shouting mouth
     ctx.fillStyle = 'rgba(255, 110, 110, 0.42)';
@@ -1081,13 +1172,8 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     const isDolsoe = u.cardId === 'dolsoe';
     headY = -13;
     headR = 10.4;
-    // Bare muscular feet
-    ctx.fillStyle = '#e5a97c';
-    ctx.beginPath();
-    ctx.ellipse(-7, 12 + legSwing * 0.35, 4.9, 3.1, 0, 0, Math.PI * 2);
-    ctx.ellipse(7, 12 - legSwing * 0.35, 4.9, 3.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    // Bare muscular feet (깽깽이는 한 발)
+    drawFeet('#e5a97c', 4.9, 3.1, 7, 12, 0.35);
 
     // 장사(남): 넓은 어깨 도복 / 돌격이(여): 앞으로 숙인 멜빵 돌격 자세 + 먼지 꼬리
     if (isDolsoe && speedMag > 0.005) {
@@ -1296,12 +1382,7 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
       ctx.fill();
       ctx.stroke();
     }
-    ctx.fillStyle = '#34495e';
-    ctx.beginPath();
-    ctx.ellipse(-4.5, 11 + legSwing * 0.4, 3.9, 2.6, 0, 0, Math.PI * 2);
-    ctx.ellipse(4.5, 11 - legSwing * 0.4, 3.9, 2.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    drawFeet('#34495e', 3.9, 2.6, 4.5, 11, 0.4);
 
     // Sweater / Vest
     ctx.fillStyle = isMarble ? '#16a085' : ally ? '#2e7d32' : '#b33939';
@@ -1428,7 +1509,7 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
 
     // 짧은 특성 이름만 (예: 날쌘, 장사, 똘똘, 돌격이, 쌍둥이, 구슬)
     ctx.font = `900 ${Math.round(10.5 * dprScale)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
-    ctx.fillStyle = u.isIron ? '#ffea00' : ally ? '#e8ffbe' : '#ffd0d0';
+    ctx.fillStyle = u.isIron ? '#e1bee7' : ally ? '#e8ffbe' : '#ffd0d0';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(labelText, iconX + iconR + 4.5 * dprScale, badgeY + 0.5 * dprScale);
@@ -1447,17 +1528,7 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.roundRect(-barW / 2, barY, barW * hpPct, barH, 2.5);
     ctx.fill();
 
-    // 상태 태그 (암행어사 / 역습 / 깽깽이일 때만 발 아래 컴팩트 표시)
-    if (u.isIron || u.counterRunner || u.hopping) {
-      const subTag = u.isIron ? '👑암행어사' : u.counterRunner ? '⚡역습' : '🦶깽깽이';
-      ctx.font = `900 ${Math.round(9.5 * dprScale)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.strokeStyle = 'rgba(255, 245, 224, 0.9)';
-      ctx.lineWidth = 2.8 * dprScale;
-      ctx.strokeText(subTag, 0, rPx * 1.12);
-      ctx.fillStyle = u.isIron ? '#6b3600' : u.counterRunner ? '#004d59' : '#2a1608';
-      ctx.fillText(subTag, 0, rPx * 1.12);
-    }
+    // 발밑 글씨 태그 없음 — 깽깽이는 한 발 애니, 암행어사는 보라색 아우라로 구분
     ctx.restore();
   }
 
