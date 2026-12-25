@@ -1194,13 +1194,19 @@
       this.init();
       if (!this.ok()) return;
       const t = this.now();
-      if (kind === 'rage') {
+      if (kind === 'dust_cloud') {
+        // 흙먼지: 푸석한 흙바람
+        this.noise(t, { dur: 0.75, vol: 0.24, freq: 900, sweepTo: 220, q: 0.7, rev: 0.3 });
+        this.noise(t + 0.08, { dur: 0.5, vol: 0.12, freq: 2400, sweepTo: 700, q: 1.2, rev: 0.25 });
+      } else if (kind === 'rage') {
         [N.D5, N.G5, N.A5, N.D5 + 12].forEach((m, i) =>
           this.osc(t + i * 0.05, { type: 'triangle', freq: midiToFreq(m), dur: 0.3, vol: 0.1, rev: 0.45 })
         );
         this.noise(t, { dur: 0.5, vol: 0.08, freq: 4000, sweepTo: 9000, q: 4, rev: 0.4 });
       } else {
-        this.noise(t, { dur: 0.6, vol: 0.28, freq: 300, sweepTo: 2200, q: 0.8, rev: 0.35 });
+        // 돌풍: 바람이 확 불어 넘어트리는 소리
+        this.noise(t, { dur: 0.65, vol: 0.3, freq: 300, sweepTo: 3400, q: 1.1, rev: 0.35 });
+        this.noise(t + 0.18, { dur: 0.4, vol: 0.16, freq: 2600, sweepTo: 500, q: 1.4, rev: 0.3 });
         this.osc(t, { freq: 90, slideTo: 40, slideDur: 0.5, dur: 0.6, vol: 0.4, rev: 0.2 });
       }
     }

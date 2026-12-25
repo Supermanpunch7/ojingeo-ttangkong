@@ -26,13 +26,13 @@ window.CARD_CATALOG = [
   {
     id: 'cheonha',
     name: '장사',
-    cry: '이야압!',
+    cry: '비켜라!',
     rps: 'rock',
     rpsKor: '바위',
     cost: 4,
     type: 'unit',
-    role: '강펀치 탱커',
-    desc: '묵직한 어깨로 적을 선 너머로 밀치거나 끌어당겨 아웃! [가위] 천적!',
+    role: '씨름 장사 탱커',
+    desc: '넓은 어깨·상투·수염의 씨름 장사! 묵직한 손바닥 밀치기로 선 너머 아웃! [가위] 천적!',
     hp: 1380,
     dmg: 142,
     speed: 0.078,
@@ -72,13 +72,13 @@ window.CARD_CATALOG = [
   {
     id: 'dolsoe',
     name: '돌쇠',
-    cry: '밀어붙여!',
+    cry: '돌격! 만세통이다!',
     rps: 'rock',
     rpsKor: '바위',
     cost: 5,
     type: 'unit',
-    role: '만세통 직진',
-    desc: '싸움은 무시하고 오직 만세통만 보고 직진! 수비 문 출격 시 역습 최강!',
+    role: '직진 돌격수',
+    desc: '머리띠 꼬리 휘날리며 숙이고 돌격! 싸움은 무시하고 만세통만 직진, 수비 문 출격 역습 최강!',
     hp: 1650,
     dmg: 160,
     speed: 0.086,
@@ -93,14 +93,14 @@ window.CARD_CATALOG = [
   },
   {
     id: 'twins',
-    name: '쌍둥',
+    name: '쌍둥이',
     cry: '얍얍!',
     rps: 'scissors',
     rpsKor: '가위',
     cost: 2,
     type: 'unit',
     role: '2인 속공',
-    desc: '가벼운 2코스트 2인조! 양갈래로 튀어나가 상대를 교란합니다.',
+    desc: '가벼운 2코스트 쌍둥이 2인조! 양갈래로 튀어나가 상대를 교란합니다.',
     hp: 340,
     dmg: 60,
     speed: 0.152,
@@ -140,31 +140,31 @@ window.CARD_CATALOG = [
   {
     id: 'dustlog',
     name: '돌풍',
-    cry: '날아가라!',
+    cry: '돌풍! 넘어져라!',
     rps: 'spell',
     rpsKor: '?',
     cost: 2,
     type: 'spell',
     spellKind: 'knock_wave',
-    role: '선 넘기기',
-    desc: '흙먼지 회오리로 적을 분필선 너머로 날려 즉시 아웃!',
+    role: '스턴 돌풍',
+    desc: '바람 돌풍으로 적을 날려 스턴+넘어트리기! 분필선 너머로 날리면 즉시 아웃!',
     radius: 0.135,
     dmg: 115,
     knockPower: 0.145
   },
   {
     id: 'peanutrage',
-    name: '물약',
-    cry: '파워 업!',
+    name: '흙먼지',
+    cry: '흙먼지다!',
     rps: 'spell',
     rpsKor: '?',
     cost: 2,
     type: 'spell',
-    spellKind: 'rage',
-    role: '광폭 가속',
-    desc: '범위 내 아군의 이동·공격속도를 +45% 폭발시킵니다!',
+    spellKind: 'dust_cloud',
+    role: '둔화·시야 차단',
+    desc: '흙먼지 구름으로 범위 내 적을 둔화시키고 눈을 가려 공격을 멈춥니다!',
     radius: 0.155,
-    duration: 4.5
+    duration: 3.2
   }
 ];
 
@@ -207,11 +207,13 @@ window.getCardSVG = function (cardId) {
     case 'cheonha':
       return `<svg viewBox="0 0 64 64">
         <g stroke="#231409" stroke-width="2.2" stroke-linejoin="round">
-          <path d="M18 56 C18 39, 48 39, 48 56 Z" fill="#f5f5f0"/>
+          <path d="M13 56 C13 38, 53 38, 53 56 Z" fill="#f5f5f0"/>
           <path d="M27 41 L33 51 L39 41" fill="none" stroke="#1f140c" stroke-width="3"/>
           <rect x="24" y="51" width="18" height="4" fill="#c0392b"/>
           <circle cx="33" cy="27" r="12" fill="#e5a97c"/>
           <path d="M21 23 C23 13, 43 13, 45 23 C41 19, 25 19, 21 23 Z" fill="#1e140c"/>
+          <circle cx="33" cy="13" r="4.6" fill="#1e140c"/>
+          <path d="M24 33 C26 42, 40 42, 42 33 C38 37, 28 37, 24 33 Z" fill="#2b1a0e"/>
           <path d="M26 24 L31 26 M40 24 L35 26" stroke="#1b0e05" stroke-width="2.4"/>
           <circle cx="29" cy="28" r="1.5" fill="#1b0e05" stroke="none"/>
           <circle cx="37" cy="28" r="1.5" fill="#1b0e05" stroke="none"/>
@@ -243,7 +245,11 @@ window.getCardSVG = function (cardId) {
           <line x1="23" y1="39" x2="23" y2="46" stroke="#f39c12" stroke-width="3"/>
           <line x1="41" y1="39" x2="41" y2="46" stroke="#f39c12" stroke-width="3"/>
           <circle cx="32" cy="25" r="13" fill="#e0a375"/>
+          <path d="M19 19 L6 26 L10 31 L19 24 Z" fill="#e74c3c"/>
+          <path d="M47 19 L59 14 L57 22 L47 24 Z" fill="#c0392b"/>
           <rect x="19" y="17" width="26" height="5" rx="2" fill="#e74c3c"/>
+          <circle cx="12" cy="55" r="4" fill="#d5be97" opacity="0.8"/>
+          <circle cx="54" cy="55" r="4.6" fill="#e4cfa9" opacity="0.85"/>
           <circle cx="27" cy="26" r="1.7" fill="#111" stroke="none"/>
           <circle cx="37" cy="26" r="1.7" fill="#111" stroke="none"/>
           <path d="M27 32 L37 32" stroke-width="2.5"/>
@@ -286,11 +292,13 @@ window.getCardSVG = function (cardId) {
     case 'peanutrage':
     default:
       return `<svg viewBox="0 0 64 64">
-        <g stroke="#231409" stroke-width="2.2" stroke-linejoin="round">
-          <rect x="27" y="9" width="10" height="7" rx="2" fill="#c69c6d"/>
-          <path d="M25 16 L39 16 L47 34 C49 46, 42 55, 32 55 C22 55, 15 46, 17 34 Z" fill="#e040fb"/>
-          <path d="M21 37 C23 47, 41 47, 43 37 Z" fill="#ff80fc" stroke="none"/>
-          <text x="32" y="42" text-anchor="middle" font-size="18" font-weight="900" fill="#fff" stroke="#31063d" stroke-width="1">⚡</text>
+        <g stroke="#231409" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
+          <circle cx="20" cy="40" r="11" fill="#c8a97a" opacity="0.9"/>
+          <circle cx="44" cy="40" r="12" fill="#d9bd8f" opacity="0.92"/>
+          <circle cx="32" cy="30" r="13" fill="#e8d3a8"/>
+          <circle cx="32" cy="45" r="11" fill="#b98f57" opacity="0.9"/>
+          <path d="M14 30 Q26 20 38 27 M26 50 Q38 56 50 47" fill="none" stroke="#8d6a3b" stroke-width="2.6"/>
+          <path d="M24 34 l5 5 M29 34 l-5 5 M36 34 l5 5 M41 34 l-5 5" stroke="#4a2f14" stroke-width="2.4"/>
         </g>
       </svg>`;
   }
@@ -886,12 +894,14 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
   const hopTilt = u.hopping && speedMag > 0.005 ? Math.sin(walkPhase) * 0.16 : 0;
   const runLean = Math.max(-0.15, Math.min(0.15, (u.vx || 0) * 1.1));
   const knockTilt = u.knockTimer > 0 ? Math.sin(u.knockTimer * 28) * 0.55 : 0;
+  // 돌풍 스턴: 넘어진 자세로 기울었다가 서서히 일어남
+  const stunTilt = u.stunTimer > 0 ? (u.animSeed % 2 < 1 ? 1 : -1) * 0.82 * Math.min(1, u.stunTimer * 2.2) : 0;
   const stretchY = 1 + bounce * 0.08 + atkSwing * 0.12 + (u.jumpArc || 0) * 0.14;
   const squashX = 1 / Math.sqrt(stretchY) + atkSwing * 0.08;
 
   ctx.save();
   ctx.translate(0, bobY - (u.jumpArc || 0) * h * 0.085);
-  ctx.rotate(knockTilt + hopTilt + runLean);
+  ctx.rotate(knockTilt + stunTilt + hopTilt + runLean);
 
   const scale = (rPx / 17.5) * (u.isIron ? 1.15 : 1.0);
   ctx.scale(scale * squashX, scale * stretchY);
@@ -1004,27 +1014,56 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.fill();
     ctx.stroke();
 
-    // Wide Taekwondo Dobok OR Overalls Torso
+    // 장사: 넓은 어깨 도복 / 돌쇠: 앞으로 숙인 멜빵 돌격 자세 + 먼지 꼬리
+    if (isDolsoe && speedMag > 0.005) {
+      ctx.fillStyle = 'rgba(213, 190, 151, 0.75)';
+      ctx.beginPath();
+      ctx.arc(-15, 11, 4.6, 0, Math.PI * 2);
+      ctx.arc(-20, 12.5, 3.4, 0, Math.PI * 2);
+      ctx.arc(15, 12, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = isDolsoe ? '#e67e22' : '#fbfaf5';
     ctx.beginPath();
-    ctx.roundRect(-14.5, -6, 29, 17.5, 6);
+    if (isDolsoe) {
+      ctx.moveTo(-12.5, 11.5);
+      ctx.lineTo(-9, -5);
+      ctx.lineTo(13, -7.5);
+      ctx.lineTo(14.5, 11.5);
+      ctx.closePath();
+    } else {
+      ctx.roundRect(-16.5, -6, 33, 17.5, 7);
+    }
     ctx.fill();
     ctx.stroke();
 
     if (!isDolsoe) {
+      // 씨름 장사: 도복 깃 + 굵은 허리띠
       ctx.beginPath();
-      ctx.moveTo(-6, -6);
-      ctx.lineTo(0, 3);
-      ctx.lineTo(6, -6);
+      ctx.moveTo(-7, -6);
+      ctx.lineTo(0, 3.5);
+      ctx.lineTo(7, -6);
       ctx.strokeStyle = '#1c1209';
-      ctx.lineWidth = 2.8;
+      ctx.lineWidth = 3;
       ctx.stroke();
       ctx.fillStyle = ally ? '#388e3c' : '#c0392b';
-      ctx.fillRect(-13.5, 5, 27, 4);
+      ctx.fillRect(-15.5, 5, 31, 4.6);
+      ctx.strokeRect(-15.5, 5, 31, 4.6);
     } else {
+      // 돌쇠: 멜빵 바지 + 어깨끈
       ctx.fillStyle = ally ? '#2e7d32' : '#7f1d1d';
-      ctx.fillRect(-11, -1, 22, 12);
-      ctx.strokeRect(-11, -1, 22, 12);
+      ctx.fillRect(-10.5, 0, 22, 11.5);
+      ctx.strokeRect(-10.5, 0, 22, 11.5);
+      ctx.strokeStyle = '#f39c12';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-8, -5.5);
+      ctx.lineTo(-8, 1);
+      ctx.moveTo(9.5, -7);
+      ctx.lineTo(9.5, 1);
+      ctx.stroke();
+      ctx.strokeStyle = '#1d1108';
+      ctx.lineWidth = 2.2;
     }
 
     // Giant Punching Fist!
@@ -1038,7 +1077,8 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(14.5 + punchExtend * 0.45, 1 - punchExtend * 0.72, 5.8 + atkSwing * 3.2, 0, Math.PI * 2);
+    // 장사는 더 큰 손바닥, 돌쇠는 앞으로 뻗는 주먹
+    ctx.arc(14.5 + punchExtend * 0.45, 1 - punchExtend * 0.72, (isDolsoe ? 5.4 : 7) + atkSwing * 3.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
@@ -1049,11 +1089,42 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.fill();
     ctx.stroke();
 
-    // Hair
+    // Hair: 장사 상투+수염 / 돌쇠 머리띠 꼬리
     ctx.fillStyle = '#1e140b';
     ctx.beginPath();
     ctx.arc(0, -15, 10.4, Math.PI * 1.05, -0.05);
     ctx.fill();
+    if (!isDolsoe) {
+      ctx.beginPath();
+      ctx.arc(0, -25.5, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#2b1a0e';
+      ctx.beginPath();
+      ctx.arc(0, -6.5, 7.6, 0.12 * Math.PI, 0.88 * Math.PI);
+      ctx.quadraticCurveTo(0, -0.5, -7.2, -8.5);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      const tailWave = Math.sin(timeSec * 13 + u.animSeed) * 2.2;
+      ctx.fillStyle = ally ? '#76ff03' : '#ff1744';
+      ctx.beginPath();
+      ctx.moveTo(-9.5, -16);
+      ctx.quadraticCurveTo(-17, -13 + tailWave, -19, -6 + tailWave);
+      ctx.lineTo(-13.5, -7.5);
+      ctx.quadraticCurveTo(-12, -12, -8.5, -12.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(9.5, -16);
+      ctx.quadraticCurveTo(16, -18 - tailWave, 19, -13 - tailWave);
+      ctx.lineTo(13.5, -11);
+      ctx.quadraticCurveTo(11.5, -14, 8.5, -12.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Fierce eyebrows, eyes & battle shout mouth
     ctx.strokeStyle = '#140b04';
@@ -1245,8 +1316,21 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     ctx.restore();
   }
 
-  // Slow / Stun visual indicator
-  if (u.slowTimer > 0) {
+  // Slow / Stun / Blind visual indicator
+  if (u.stunTimer > 0) {
+    ctx.fillStyle = '#ffea00';
+    ctx.strokeStyle = 'rgba(40, 24, 4, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.font = '900 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeText('💫스턴', 0, -rPx * 2.55);
+    ctx.fillText('💫스턴', 0, -rPx * 2.55);
+  } else if (u.blindTimer > 0) {
+    ctx.fillStyle = '#e8d3a8';
+    ctx.font = '900 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🌫눈 가림', 0, -rPx * 2.55);
+  } else if (u.slowTimer > 0) {
     ctx.fillStyle = '#81d4fa';
     ctx.font = '900 11px sans-serif';
     ctx.textAlign = 'center';
