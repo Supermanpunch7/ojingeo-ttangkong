@@ -126,29 +126,29 @@
 
       <!-- Lobby Modal -->
       <div id="lobby-modal" class="modal-backdrop">
-        <div class="wood-plaque modal-card">
+        <div class="wood-plaque modal-card lobby-card">
           <div class="lobby-header">
             <span class="arena-tag">제1경기장 · 80년대 방과후 동네 흙마당</span>
-            <h1 class="lobby-title">오징어 땅콩</h1>
+            <h1 class="lobby-title"><span class="lobby-title-emoji" aria-hidden="true">🦑</span><span>오징어 땅콩</span><span class="lobby-title-emoji" aria-hidden="true">🥜</span></h1>
             <p class="lobby-sub">80년대 향수 레트로 BGM × 정통 골목 공수전</p>
             <div class="version-bar">
               <button type="button" class="ver-pill" data-version-check title="업데이트 내용 보기">
                 📋 <span data-app-version>v1.4.7</span> · 업데이트 내용
               </button>
-              <button type="button" id="pwa-install-btn" class="ver-pill install-pill">📲 홈 화면 앱 설치</button>
+              <button type="button" id="pwa-install-btn" class="ver-pill install-pill" aria-label="홈 화면 앱 설치">📲 앱 설치</button>
             </div>
           </div>
 
           <div class="mode-grid" role="tablist" aria-label="대전 모드 선택">
             <button class="mode-btn active" type="button" data-mode="online">
-              <span class="m-icon">🌐</span>
-              <span>온라인 1:1 대전</span>
-              <small style="font-size:9px;opacity:0.8">숫자 4자리 바로 접속!</small>
+              <span class="m-icon" aria-hidden="true">🌐</span>
+              <span class="m-title">온라인 1:1 대전</span>
+              <small class="m-sub">숫자 4자리 바로 접속!</small>
             </button>
             <button class="mode-btn" type="button" data-mode="classic">
-              <span class="m-icon">🦑</span>
-              <span>정통 AI 대전</span>
-              <small style="font-size:9px;opacity:0.8">전반 공격 · 후반 수비 vs AI</small>
+              <span class="m-icon" aria-hidden="true">🦑</span>
+              <span class="m-title">정통 AI 대전</span>
+              <small class="m-sub">전반 공격 · 후반 수비 vs AI</small>
             </button>
           </div>
 
@@ -173,9 +173,9 @@
           <div class="rps-guide-box">
             <div class="rps-row">
               <span class="rps-pill">✂ 가위 (날쌘)</span>
-              <span>▶</span>
+              <span class="rps-arrow" aria-hidden="true">▶</span>
               <span class="rps-pill">🖐 보 (똘똘)</span>
-              <span>▶</span>
+              <span class="rps-arrow" aria-hidden="true">▶</span>
               <span class="rps-pill">✊ 바위 (장사)</span>
             </div>
             <ul class="rules-bullets">
@@ -185,8 +185,8 @@
             </ul>
           </div>
 
-          <div>
-            <div id="card-inspect-line" style="font-size:11px;color:#ffe082;margin-bottom:5px;min-height:28px">
+          <div class="lobby-deck">
+            <div id="card-inspect-line" class="card-inspect-line">
               <strong>출전 8장 순환 덱</strong> (카드를 눌러 특성을 확인하세요)
             </div>
             <div id="lobby-deck-strip" class="deck-strip"></div>
