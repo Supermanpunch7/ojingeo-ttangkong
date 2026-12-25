@@ -82,7 +82,7 @@ window.CARD_CATALOG = [
     cost: 5,
     type: 'unit',
     role: '직진 돌격수',
-    desc: '댕기머리 휘날리며 숙이고 돌격하는 소녀 돌격이! 싸움은 무시하고 만세통만 직진, 수비 문 출격 역습 최강!',
+    desc: '댕기머리·멜빵치마 휘날리며 숙이고 돌격하는 소녀 돌격이! 싸움은 무시하고 만세통만 직진, 수비 문 출격 역습 최강!',
     hp: 1650,
     dmg: 160,
     speed: 0.086,
@@ -248,10 +248,14 @@ window.getCardSVG = function (cardId) {
     case 'dolsoe':
       return `<svg viewBox="0 0 64 64">
         <g stroke="#231409" stroke-width="2.2" stroke-linejoin="round">
-          <path d="M14 57 C15 37, 49 37, 50 57 Z" fill="#c94f7c"/>
-          <rect x="21" y="42" width="22" height="15" rx="2" fill="#34495e"/>
-          <line x1="23" y1="39" x2="23" y2="46" stroke="#f39c12" stroke-width="3"/>
-          <line x1="41" y1="39" x2="41" y2="46" stroke="#f39c12" stroke-width="3"/>
+          <path d="M19 45 C20 37, 44 37, 45 45 L43 45 L21 45 Z" fill="#c94f7c"/>
+          <path d="M21 42 L43 42 L53 58 L11 58 Z" fill="#34495e"/>
+          <path d="M26 45 L22 57 M32 45 L32 58 M38 45 L42 57" fill="none" stroke="#5d7a99" stroke-width="1.6"/>
+          <rect x="20" y="41" width="24" height="4" rx="1.5" fill="#2c3e50"/>
+          <line x1="24" y1="38" x2="24" y2="44" stroke="#34495e" stroke-width="4"/>
+          <line x1="40" y1="38" x2="40" y2="44" stroke="#34495e" stroke-width="4"/>
+          <circle cx="24" cy="43" r="1.8" fill="#f39c12" stroke="none"/>
+          <circle cx="40" cy="43" r="1.8" fill="#f39c12" stroke="none"/>
           <path d="M19 20 C15 32, 15 44, 19 52 L24 52 C21 42, 21 30, 23 22 Z" fill="#2b1a0e"/>
           <path d="M45 20 C49 32, 49 44, 45 52 L40 52 C43 42, 43 30, 41 22 Z" fill="#2b1a0e"/>
           <circle cx="32" cy="25" r="13" fill="#f0bc8c"/>
@@ -1121,18 +1125,43 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
       ctx.fillRect(-15.5, 5, 31, 4.6);
       ctx.strokeRect(-15.5, 5, 31, 4.6);
     } else {
-      // 돌격이: 멜빵 바지 + 어깨끈
+      // 돌격이: 멜빵치마 (어깨끈 + 아래로 퍼지는 치마)
       ctx.fillStyle = ally ? '#2e7d32' : '#7f1d1d';
-      ctx.fillRect(-10.5, 0, 22, 11.5);
-      ctx.strokeRect(-10.5, 0, 22, 11.5);
-      ctx.strokeStyle = '#f39c12';
-      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-10.5, 0);
+      ctx.lineTo(11.5, 0);
+      ctx.lineTo(15.5, 12.5);
+      ctx.lineTo(-14.5, 12.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 치마 주름 + 허리띠
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-5, 1.5);
+      ctx.lineTo(-7.5, 11.5);
+      ctx.moveTo(0.5, 1.5);
+      ctx.lineTo(0.5, 12);
+      ctx.moveTo(6, 1.5);
+      ctx.lineTo(8.5, 11.5);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(-10.5, 0, 22, 2.6);
+      // 멜빵 어깨끈 + 단추
+      ctx.strokeStyle = ally ? '#2e7d32' : '#7f1d1d';
+      ctx.lineWidth = 3.4;
       ctx.beginPath();
       ctx.moveTo(-8, -5.5);
       ctx.lineTo(-8, 1);
       ctx.moveTo(9.5, -7);
       ctx.lineTo(9.5, 1);
       ctx.stroke();
+      ctx.fillStyle = '#f39c12';
+      ctx.beginPath();
+      ctx.arc(-8, 1.3, 1.7, 0, Math.PI * 2);
+      ctx.arc(9.5, 1.3, 1.7, 0, Math.PI * 2);
+      ctx.fill();
       ctx.strokeStyle = '#1d1108';
       ctx.lineWidth = 2.2;
     }
