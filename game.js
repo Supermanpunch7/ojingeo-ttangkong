@@ -376,10 +376,20 @@
         counterRunner: true
       };
     }
-    const insidePos = projectInside(clamp(rawX, 0.05, 0.95), clamp(rawY, 0.18, 0.94));
-    if (window.isInCircle(insidePos.x, insidePos.y, 0.9)) {
-      return { x: 0.5, y: window.getApexY() + 0.055, counterRunner: false };
+    const raw = { x: clamp(rawX, 0.05, 0.95), y: clamp(rawY, 0.1, 0.94) };
+    // 만세통 터치 배치: 제일 중요한 곳이라 수비 유닛을 만세통 안에 그대로 세운다.
+    // (예전에는 세모통으로 강제 이동시켜 터치가 안 먹은 것처럼 보였다)
+    if (window.isInCircle(raw.x, raw.y, 1.0)) {
+      const c = g.circle;
+      const dx = raw.x - c.x;
+      const dy = (raw.y - c.y) * window.COURT_ASPECT;
+      const d = Math.hypot(dx, dy);
+      const maxR = c.r * 0.72;
+      if (d <= maxR) return { x: raw.x, y: raw.y, counterRunner: false };
+      const s = maxR / d;
+      return { x: c.x + dx * s, y: c.y + (dy * s) / window.COURT_ASPECT, counterRunner: false };
     }
+    const insidePos = projectInside(raw.x, raw.y);
     return { x: insidePos.x, y: insidePos.y, counterRunner: false };
   }
 
@@ -645,10 +655,11 @@
   function tryTriggerUnitActiveSkill(nx, ny, targetUnit = null, team = 'blue') {
     let best = targetUnit;
     if (!best) {
-      let bestD = 0.075;
+      // 화면 비율 보정 거리로 판정해 만세통처럼 좁은 곳의 유닛도 확실히 잡히게 한다
+      let bestD = 0.095;
       for (const u of state.units) {
         if (u.team !== team || u.dead || u.spawnDelay > 0 || u.dashCooldown > 0 || u.neckJump) continue;
-        const d = Math.hypot(u.x - nx, u.y - ny);
+        const d = Math.hypot(u.x - nx, (u.y - ny) * window.COURT_ASPECT);
         if (d < bestD) {
           bestD = d;
           best = u;
@@ -743,9 +754,7 @@
     if (nextWallD < FOOT_MARGIN && nextWallD < window.distToChalkWalls(u.x, u.y)) {
       return false;
     }
-    if (u.role === 'defense' && !u.counterRunner && window.isInCircle(nx, ny, 0.72) && !window.isInCircle(u.x, u.y, 0.72)) {
-      return false; // 일반 수비는 만세통 한가운데를 막고 서 있을 수 없음
-    }
+    // 수비 유닛도 만세통 안에 들어가 막을 수 있다 (터치 배치·이동 모두 허용)
     const oldIn = inside(u.x, u.y);
     const newIn = inside(nx, ny);
     if (oldIn === newIn) return true;

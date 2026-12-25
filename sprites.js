@@ -1245,44 +1245,38 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
     const rpsIcon = u.rps === 'scissors' ? '✂' : u.rps === 'rock' ? '✊' : '🖐';
     const rpsBg = u.rps === 'scissors' ? '#1e824c' : u.rps === 'rock' ? '#d35400' : '#1976d2';
     const dprScale = Math.max(1, w / 390);
-    const pillH = 21 * dprScale;
-    const iconR = 10.8 * dprScale;
-    const prefix = u.isIron ? '👑' : u.counterRunner ? '⚡' : '';
-    const labelText = prefix + u.name;
+    const pillH = 17 * dprScale;
+    const iconR = 9 * dprScale;
+    // 왕관 없이 캐릭터 이름만, 조금 작게
+    const labelText = u.name;
 
     ctx.save();
-    ctx.font = `900 ${Math.round(12.5 * dprScale)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+    ctx.font = `900 ${Math.round(10.5 * dprScale)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
     const textW = ctx.measureText(labelText).width;
-    const pillW = Math.max(58 * dprScale, iconR * 2 + textW + 14 * dprScale);
+    const pillW = Math.max(48 * dprScale, iconR * 2 + textW + 11 * dprScale);
     const badgeY = -rPx * 1.72 - pillH * 0.65;
 
-    // 둥근 이름표 배지 본체 (글자 길이에 맞춰 자동 맞춤!)
-    ctx.fillStyle = 'rgba(18, 10, 4, 0.88)';
-    ctx.strokeStyle = ally ? '#76ff03' : '#ff4d4d';
-    ctx.lineWidth = 1.9 * dprScale;
+    // 이름표: 두꺼운 테두리 없이 반투명 배경만 최소로
+    ctx.fillStyle = 'rgba(18, 10, 4, 0.55)';
     ctx.beginPath();
     ctx.roundRect(-pillW / 2, badgeY - pillH / 2, pillW, pillH, pillH / 2);
     ctx.fill();
-    ctx.stroke();
 
-    // 머리 위 큰 묵찌빠 원형 아이콘 (왼쪽)
+    // 머리 위 묵찌빠 원형 아이콘 (왼쪽, 유지)
     const iconX = -pillW / 2 + iconR * 0.92;
     ctx.fillStyle = rpsBg;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2 * dprScale;
     ctx.beginPath();
     ctx.arc(iconX, badgeY, iconR, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = `900 ${Math.round(12.5 * dprScale)}px sans-serif`;
+    ctx.font = `900 ${Math.round(10.5 * dprScale)}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(rpsIcon, iconX, badgeY + 0.6 * dprScale);
 
-    // 크고 선명한 짧은 이름 (예: 날쌘, 장사, 똘똘, 돌쇠)
-    ctx.font = `900 ${Math.round(12.5 * dprScale)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+    // 짧은 이름만 (예: 날쌘, 장사, 똘똘, 돌쇠)
+    ctx.font = `900 ${Math.round(10.5 * dprScale)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
     ctx.fillStyle = u.isIron ? '#ffea00' : ally ? '#e8ffbe' : '#ffd0d0';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
