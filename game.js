@@ -649,7 +649,7 @@
       state.spellZones.push({ kind: 'knock_wave', team, x, y, r: card.radius, life: 0.55, maxLife: 0.55 });
       spawnDustBurst(x, y, 28, 'rgba(225, 194, 145, 0.9)', 0.24);
       spawnShockwave(x, y, '#ffe082', card.radius, 0.45);
-      addFloatingText(x, y - 0.03, '돌풍! 스턴!', '#ffe082', 15);
+      addFloatingText(x, y - 0.03, '바람! 스턴!', '#ffe082', 15);
       state.shakeTimer = Math.max(state.shakeTimer, 0.12);
       state.units.forEach((u) => {
         if (u.team === team || u.dead || u.spawnDelay > 0 || u.neckJump) return;
@@ -672,7 +672,7 @@
       });
     } else if (card.spellKind === 'dust_cloud') {
       state.spellZones.push({ kind: 'dust_cloud', team, x, y, r: card.radius, life: card.duration, maxLife: card.duration });
-      spawnDustBurst(x, y, 26, 'rgba(200, 169, 122, 0.95)', 0.2);
+      spawnDustBurst(x, y, 34, 'rgba(200, 169, 122, 0.95)', 0.14);
       addFloatingText(x, y - 0.03, '흙먼지! 눈 가리기!', '#e8d3a8', 15);
       state.units.forEach((u) => {
         if (u.team !== team && !u.dead && Math.hypot(u.x - x, u.y - y) <= card.radius + u.radius) {
@@ -1514,7 +1514,7 @@
         continue;
       }
 
-      // 돌풍 스턴: 넘어진 동안 이동·공격 정지
+      // 바람 스턴: 넘어진 동안 이동·공격 정지
       if (u.stunTimer > 0) {
         u.vx = 0;
         u.vy = 0;
@@ -1902,6 +1902,31 @@
       ctx.arc(sz.x * w, sz.y * h, sz.r * w, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      if (sz.kind === 'dust_cloud') {
+        // 흙먼지 뭉게뭉게: 구름 덩어리가 부풀며 퍼지고 천천히 사라짐 (위치 기반 시드라 온라인 양쪽 동일)
+        const age = Math.max(0, (sz.maxLife || 5) - sz.life);
+        const fade = Math.min(1, age / 0.5) * Math.min(1, sz.life / 1.1);
+        const puffs = liteMode ? 7 : 13;
+        const seed = (sz.x * 127.1 + sz.y * 311.7) % 1;
+        for (let pi = 0; pi < puffs; pi++) {
+          const ph = seed + pi * 0.618;
+          const ang = ph * Math.PI * 2 + age * 0.35 * (pi % 2 ? 1 : -1);
+          const dist = sz.r * (0.25 + 0.62 * ((ph * 7.3) % 1)) * Math.min(1, 0.35 + age * 0.45);
+          const grow = Math.min(1, age / 1.6);
+          const pr = sz.r * w * (0.34 + 0.3 * ((ph * 3.7) % 1)) * (0.45 + 0.75 * grow);
+          const px = (sz.x + Math.cos(ang) * dist) * w;
+          const py = (sz.y + Math.sin(ang) * dist * 0.82 - age * 0.008) * h;
+          const pa = fade * (0.34 - 0.16 * ((ph * 5.1) % 1));
+          ctx.fillStyle = `rgba(196, 158, 104, ${pa.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(222, 190, 138, ${(pa * 0.55).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px - pr * 0.22, py - pr * 0.28, pr * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     }
 
     // 배치 가능 구역 미리보기 (호스트/게스트 본인 팀 기준)
@@ -2801,7 +2826,7 @@
         window.sfx.spell(msg.spellKind);
         if (msg.spellKind === 'knock_wave') {
           spawnDustBurst(msg.x, msg.y, 24, 'rgba(225, 194, 145, 0.9)', 0.24);
-          addFloatingText(msg.x, msg.y - 0.03, '돌풍! 스턴!', '#ffe082', 15);
+          addFloatingText(msg.x, msg.y - 0.03, '바람! 스턴!', '#ffe082', 15);
           state.shakeTimer = Math.max(state.shakeTimer, 0.12);
         } else if (msg.spellKind === 'dust_cloud') {
           spawnDustBurst(msg.x, msg.y, 22, 'rgba(200, 169, 122, 0.95)', 0.2);
@@ -3359,6 +3384,7 @@
       `;
       item.addEventListener('click', () => {
         window.sfx.cardSelect();
+        window.sfx.shoutCardName(c);
         cardInspect.innerHTML = `<strong>[${c.rpsKor} · ${c.cost}코] ${c.name}</strong> — ${c.desc}`;
       });
       deckStrip.appendChild(item);

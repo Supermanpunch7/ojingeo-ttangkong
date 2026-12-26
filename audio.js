@@ -1256,6 +1256,36 @@
       if (v) this.voice(text, { rate: v.rate, pitch: cardId === 'twins' && twinIdx === null ? 1.3 : v.pitch });
     }
 
+    // 대기창 카드 탭: 캐릭터/스킬 이름을 소리로 외치기 (연속 탭 시 이전 외침 취소)
+    shoutCardName(card) {
+      if (!card || !card.name || this.muted) return;
+      this.init();
+      if (window.speechSynthesis && !this.koVoice) this.pickVoice();
+      const spellVoice = {
+        dustlog: { pitch: 0.92, rate: 1.22 },
+        peanutrage: { pitch: 1.02, rate: 1.18 }
+      };
+      const v = this.charVoice(card.id, card.id === 'twins' ? 1 : 0) || spellVoice[card.id] || { pitch: 1.1, rate: 1.2 };
+      const pitch = card.id === 'twins' ? 1.32 : v.pitch;
+      if (window.speechSynthesis && this.koVoice) {
+        this.voice(card.name + '!', { rate: v.rate, pitch, force: true });
+        return;
+      }
+      // TTS 한국어 음성이 없는 환경 폴백: 캐릭터 성별 합성 기합
+      if (this.ok()) {
+        const t = this.now();
+        if (card.id === 'twins') {
+          this.grunt(t, this.charVoice('twins', 0), true);
+          this.grunt(t, this.charVoice('twins', 1), true, 0.1);
+        } else if (this.charVoice(card.id)) {
+          this.grunt(t, this.charVoice(card.id), true);
+        } else {
+          this.woodblock(t, 1180, 0.3);
+          this.woodblock(t + 0.09, 1560, 0.3);
+        }
+      }
+    }
+
     concede() {
       this.init();
       if (!this.ok()) return;
@@ -1292,7 +1322,7 @@
         );
         this.noise(t, { dur: 0.5, vol: 0.08, freq: 4000, sweepTo: 9000, q: 4, rev: 0.4 });
       } else {
-        // 돌풍: 바람이 확 불어 넘어트리는 소리
+        // 바람: 바람이 확 불어 넘어트리는 소리
         this.noise(t, { dur: 0.65, vol: 0.3, freq: 300, sweepTo: 3400, q: 1.1, rev: 0.35 });
         this.noise(t + 0.18, { dur: 0.4, vol: 0.16, freq: 2600, sweepTo: 500, q: 1.4, rev: 0.3 });
         this.osc(t, { freq: 90, slideTo: 40, slideDur: 0.5, dur: 0.6, vol: 0.4, rev: 0.2 });

@@ -159,15 +159,15 @@ window.CARD_CATALOG = [
   },
   {
     id: 'dustlog',
-    name: '돌풍',
-    cry: '돌풍! 넘어져라!',
+    name: '바람',
+    cry: '바람! 넘어져라!',
     rps: 'spell',
     rpsKor: '?',
     cost: 2,
     type: 'spell',
     spellKind: 'knock_wave',
-    role: '스턴 돌풍',
-    desc: '바람 돌풍으로 적을 날려 스턴+넘어트리기! 분필선 너머로 날리면 즉시 아웃!',
+    role: '스턴 바람',
+    desc: '센 바람으로 적을 날려 스턴+넘어트리기! 분필선 너머로 날리면 즉시 아웃!',
     radius: 0.135,
     dmg: 109,
     knockPower: 0.12
@@ -182,9 +182,9 @@ window.CARD_CATALOG = [
     type: 'spell',
     spellKind: 'dust_cloud',
     role: '둔화·시야 차단',
-    desc: '흙먼지 구름으로 범위 내 적을 둔화시키고 눈을 가려 공격을 멈춥니다!',
+    desc: '뭉게뭉게 피어오르는 흙먼지 구름이 5초 동안 범위 내 적을 둔화시키고 눈을 가려 공격을 멈춥니다!',
     radius: 0.155,
-    duration: 3.2
+    duration: 5.0
   }
 ];
 
