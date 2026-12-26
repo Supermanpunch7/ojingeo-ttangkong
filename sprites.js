@@ -26,11 +26,11 @@ window.CARD_CATALOG = [
     type: 'unit',
     role: '초고속 러너',
     desc: '긴 갈색 머리 휘날리며 파란 원피스로 달리는 날쌘! 삼각형 밑 목을 건너 각성, [보] 상대로 2.15배 크리티컬!',
-    hp: 580,
-    dmg: 86,
-    speed: 0.145,
+    hp: 780,
+    dmg: 82,
+    speed: 0.119,
     range: 0.052,
-    atkInterval: 0.72,
+    atkInterval: 0.83,
     mass: 0.85,
     knockPower: 0.035,
     radius: 0.034,
@@ -49,11 +49,11 @@ window.CARD_CATALOG = [
     type: 'unit',
     role: '씨름 탱커',
     desc: '빨간 체육복을 입은 통통한 씨름 탱커 천하장사! 묵직한 손바닥 밀치기로 선 너머 아웃! [가위] 천적!',
-    hp: 1380,
-    dmg: 142,
-    speed: 0.078,
+    hp: 1860,
+    dmg: 135,
+    speed: 0.064,
     range: 0.062,
-    atkInterval: 1.08,
+    atkInterval: 1.24,
     mass: 1.9,
     knockPower: 0.115,
     radius: 0.045,
@@ -72,11 +72,11 @@ window.CARD_CATALOG = [
     type: 'unit',
     role: '새총 저격',
     desc: '큰 동그란 안경·새총·허리 주머니의 똘똘이! 멀리서 도토리 새총으로 적을 둔화·경직, [바위] 탱커 천적!',
-    hp: 520,
-    dmg: 92,
-    speed: 0.088,
+    hp: 700,
+    dmg: 87,
+    speed: 0.072,
     range: 0.235,
-    atkInterval: 0.95,
+    atkInterval: 1.09,
     mass: 0.9,
     knockPower: 0.03,
     radius: 0.034,
@@ -97,11 +97,11 @@ window.CARD_CATALOG = [
     type: 'unit',
     role: '직진 돌격수',
     desc: '갈색 포니테일에 데님 멜빵치마를 입은 직진 돌격수 멜빵치마! 싸움은 무시하고 만세통만 직진, 수비 문 출격 역습 최강!',
-    hp: 1650,
-    dmg: 160,
-    speed: 0.086,
+    hp: 2230,
+    dmg: 152,
+    speed: 0.071,
     range: 0.058,
-    atkInterval: 1.18,
+    atkInterval: 1.36,
     mass: 2.2,
     knockPower: 0.09,
     radius: 0.047,
@@ -120,11 +120,11 @@ window.CARD_CATALOG = [
     type: 'unit',
     role: '2인 속공',
     desc: '초록 모자 소년과 긴 머리 소녀가 손잡은 남녀 쌍둥이 2인조! 가벼운 2코스트로 튀어나가 상대를 교란합니다.',
-    hp: 340,
-    dmg: 60,
-    speed: 0.152,
+    hp: 460,
+    dmg: 57,
+    speed: 0.125,
     range: 0.048,
-    atkInterval: 0.68,
+    atkInterval: 0.78,
     mass: 0.7,
     knockPower: 0.025,
     radius: 0.029,
@@ -143,11 +143,11 @@ window.CARD_CATALOG = [
     type: 'unit',
     role: '범위 구슬포',
     desc: '파란 머리띠·초록 원피스에 파란 구슬과 주머니를 든 구슬의 유리 왕구슬! 뭉친 적들에게 범위 피해와 밀치기!',
-    hp: 690,
-    dmg: 112,
-    speed: 0.082,
+    hp: 930,
+    dmg: 106,
+    speed: 0.067,
     range: 0.21,
-    atkInterval: 1.22,
+    atkInterval: 1.40,
     mass: 1.05,
     knockPower: 0.065,
     radius: 0.036,
@@ -169,7 +169,7 @@ window.CARD_CATALOG = [
     role: '스턴 돌풍',
     desc: '바람 돌풍으로 적을 날려 스턴+넘어트리기! 분필선 너머로 날리면 즉시 아웃!',
     radius: 0.135,
-    dmg: 115,
+    dmg: 109,
     knockPower: 0.145
   },
   {
@@ -1191,16 +1191,21 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
   const hopTilt = u.hopping && speedMag > 0.005 ? Math.sin(walkPhase) * 0.16 : 0;
   const runLean = Math.max(-0.15, Math.min(0.15, (u.vx || 0) * 1.1));
   const knockTilt = u.knockTimer > 0 ? Math.sin(u.knockTimer * 28) * 0.55 : 0;
+  // 실점 연출: 주저앉아 우는 모습 (득점 축하와 확실히 다른 연출)
+  const crying = (u.cryTimer || 0) > 0;
+  const cryProg = crying ? Math.min(1, (2.9 - u.cryTimer) * 3.2) : 0; // 주저앉는 속도
+  const sobShake = crying ? Math.sin(timeSec * 17 + u.animSeed * 3) * 1.6 * cryProg : 0;
   const stunTilt = u.stunTimer > 0 ? (u.animSeed % 2 < 1 ? 1 : -1) * 0.82 * Math.min(1, u.stunTimer * 2.2) : 0;
   const stretchY = 1 + bounce * 0.08 + atkSwing * 0.12 + (u.jumpArc || 0) * 0.14;
   const squashX = 1 / Math.sqrt(stretchY) + atkSwing * 0.08;
 
   ctx.save();
-  ctx.translate(0, bobY - (u.jumpArc || 0) * h * 0.085);
-  ctx.rotate(knockTilt + stunTilt + hopTilt + runLean);
+  ctx.translate(sobShake, (crying ? rPx * 0.34 * cryProg : bobY) - (u.jumpArc || 0) * h * 0.085);
+  ctx.rotate(knockTilt + stunTilt + hopTilt + runLean + (crying ? 0.16 * cryProg : 0));
 
   const scale = (rPx / 17.5) * (u.isIron ? 1.15 : 1.0);
-  ctx.scale(scale * squashX, scale * stretchY);
+  // 주저앉기: 세로로 눌리고 가로로 퍼짐
+  ctx.scale(scale * squashX * (crying ? 1 + 0.22 * cryProg : 1), scale * stretchY * (crying ? 1 - 0.3 * cryProg : 1));
 
   // 암행어사 각성 시 펄럭이는 보라 망토!
   if (u.isIron) {
@@ -1477,6 +1482,38 @@ window.drawUnitSprite = function (ctx, w, h, u, timeSec, isAlly) {
   }
 
   // Slow / Stun / Blind visual indicator (캐시 스프라이트 블릿)
+  // 실점 눈물 분수 + 눈물 웅덩이 + ㅠㅠ (화려하지만 축하와 다른 파랑 연출)
+  if ((u.cryTimer || 0) > 0) {
+    const cp = Math.min(1, (2.9 - u.cryTimer) * 3.2);
+    ctx.save();
+    ctx.globalAlpha = 0.5 * cp;
+    ctx.fillStyle = '#4fc3f7';
+    ctx.beginPath();
+    ctx.ellipse(0, rPx * 0.62, rPx * (0.9 + 0.25 * Math.sin(timeSec * 6 + u.animSeed)), rPx * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < 5; i++) {
+        const ph = (timeSec * 1.7 + i / 5 + (side > 0 ? 0.37 : 0) + u.animSeed * 0.13) % 1;
+        const tx = side * rPx * (0.35 + ph * 1.15);
+        const ty = -rPx * 1.05 - Math.sin(ph * Math.PI) * rPx * 0.95 + ph * ph * rPx * 1.7;
+        ctx.fillStyle = i % 2 ? '#81d4fa' : '#29b6f6';
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, rPx * 0.13, rPx * 0.2, side * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.font = `900 ${Math.round(rPx * 0.85)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#0d2b45';
+    const sobY = -rPx * 1.55 + Math.sin(timeSec * 9 + u.animSeed) * rPx * 0.09;
+    ctx.strokeText('ㅠㅠ', rPx * 1.65, sobY);
+    ctx.fillStyle = '#b3e5fc';
+    ctx.fillText('ㅠㅠ', rPx * 1.65, sobY);
+    ctx.restore();
+  }
+
   const statusKind = u.stunTimer > 0 ? 'stun' : u.blindTimer > 0 ? 'blind' : u.slowTimer > 0 ? 'slow' : null;
   if (statusKind) {
     const tagImg = getStatusTagSprite(statusKind, dprScale);
