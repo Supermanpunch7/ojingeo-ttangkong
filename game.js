@@ -1,7 +1,7 @@
 // 오징어 땅콩: 정통 룰 1:1 — 비대칭 공수전 엔진
 //  · 공격편: 바깥마당에서 깽깽이(한 발)로 출발 → 허리(강)를 건너면 암행어사(두 발)
 //  · 수비편: 오징어 안에서만 움직임
-//  · 선을 넘어가면(밀려나거나 끌려가면) 즉시 아웃 / 깽깽이 중 크리티컬을 맞으면 넘어져서 아웃
+//  · 선을 넘어가면(밀려나거나 끌려가면) 아웃 / 깽깽이 중 크리티컬은 휘청(스턴)만, 한 방 즉사 없음
 //  · 공격편이 머리 원(만세통)을 밟으면 "만세!" 득점
 //  · 전반: 내가 공격 / 후반: 공수 교대
 
@@ -100,6 +100,7 @@
     hitstopTimer: 0,
     goalFreezeTimer: 0,
     goalCelebrateTimer: 0,
+    goalFxMine: true, // true=내 득점 축하(금빛) / false=실점·패배(비·눈물, 만세통 빛 없음)
     lastGoalTeam: null,
     pendingReset: false,
     flash: 0,
@@ -288,6 +289,7 @@
   }
 
   function spawnGoalConfetti() {
+    state.goalFxMine = true;
     const colors = ['#ffca28', '#ff5252', '#40c4ff', '#76ff03', '#e040fb', '#ffffff', '#ff9100'];
     const c = G().circle;
     state.goalCelebrateTimer = 3.2;
@@ -316,6 +318,15 @@
       fireworkTimers.push(setTimeout(() => spawnFireworkBurst(0.68, 0.38, '#ffca28'), 1050));
     }
     fireworkTimers.push(setTimeout(() => spawnFireworkBurst(c.x, c.y + 0.04, '#ffffff'), 1320));
+  }
+
+  // 실점·패배 연출: 만세통 황금빛·컨페티·불꽃놀이 없이 어두운 비와 눈물만 (득점 축하와 한눈에 구분)
+  function spawnConcedeFx() {
+    state.goalFxMine = false;
+    state.goalCelebrateTimer = 3.2;
+    clearFireworkTimers();
+    state.confetti.length = 0;
+    state.fireworks.length = 0;
   }
 
   function spawnAttackFx(rps, x, y, isCrit) {
@@ -530,9 +541,27 @@
         const off = count > 1 ? (i === 0 ? -0.042 : 0.042) : 0;
         let sx = clamp(pos.x + off, 0.035, 0.965);
         let sy = pos.y + (count > 1 ? (i === 0 ? 0.01 : -0.01) : 0);
-        const fixed = role === 'offense' ? projectOutside(sx, sy) : projectInside(sx, sy);
-        sx = fixed.x;
-        sy = fixed.y;
+        if (role === 'offense') {
+          const fixed = projectOutside(sx, sy);
+          sx = fixed.x;
+          sy = fixed.y;
+        } else if (window.isInCircle(pos.x, pos.y, 1.0)) {
+          // 만세통 동그라미 안 수비 배치: projectInside가 꼭짓점 벽 여백에 걸려
+          // 세모통으로 밀어내던 문제 수정 — 동그라미 안에 그대로 세운다(쌍둥이 오프셋 포함)
+          const c = G().circle;
+          const dx = sx - c.x;
+          const dy = (sy - c.y) * window.COURT_ASPECT;
+          const d = Math.hypot(dx, dy);
+          const maxR = c.r * 0.85;
+          if (d > maxR) {
+            sx = c.x + (dx * maxR) / d;
+            sy = c.y + (dy * maxR) / d / window.COURT_ASPECT;
+          }
+        } else if (!isCounter) {
+          const fixed = projectInside(sx, sy);
+          sx = fixed.x;
+          sy = fixed.y;
+        }
         const counterSideX = count > 1 ? (i === 0 ? 0.25 : 0.75) : rawX;
         state.units.push({
           uid: nextUid++,
@@ -631,7 +660,7 @@
           u.hp -= card.dmg;
           const nx = dist > 0.001 ? dx / dist : Math.random() < 0.5 ? -1 : 1;
           const ny = dist > 0.001 ? dy / dist : 0;
-          const resist = u.isIron ? 0.55 : u.hopping ? 1.35 : 1;
+          const resist = u.isIron ? 0.55 : u.hopping ? 1.15 : 1;
           const impulse = (card.knockPower * resist) / Math.sqrt(u.mass);
           u.kx += nx * impulse;
           u.ky += ny * impulse * 0.85;
@@ -661,7 +690,7 @@
     u.jumpTimer = 0.36;
     u.maxHp = Math.round(u.maxHp * 1.38);
     u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.48));
-    u.dmg = Math.round(u.dmg * 1.45);
+    u.dmg = Math.round(u.dmg * 1.3);
     u.knockPower *= 1.3;
     if (u.team === 'blue') {
       state.blueAmhaeng++;
@@ -773,7 +802,7 @@
         if (d < 0.115) {
           const pull = inside(best.x, best.y) !== inside(foe.x, foe.y);
           const dir = d > 0.001 ? { x: (foe.x - best.x) / d, y: (foe.y - best.y) / d } : { x: 1, y: 0 };
-          const s = (pull ? -0.095 : 0.115) / Math.sqrt(foe.mass);
+          const s = (pull ? -0.075 : 0.09) / Math.sqrt(foe.mass);
           foe.kx += dir.x * s;
           foe.ky += dir.y * s * 0.8;
           foe.knockTimer = 0.45;
@@ -1038,20 +1067,20 @@
     window.sfx.charAttack(atkCardId, isCrit, atkTwinIdx);
     spawnAttackFx(atkRps, victim.x, victim.y, isCrit);
 
-    // 깽깽이(한 발) 중 크리티컬 → 균형을 잃고 두 발이 닿아 아웃
+    // 깽깽이(한 발) 중 크리티컬 → 휘청이며 잠깐 멈춤 (예전 즉시 아웃 규칙 제거: 한 방 즉사 방지)
     if (isCrit && victim.hopping) {
-      addFloatingText(victim.x, victim.y - 0.06, '💥CRITICAL!', '#ff5722', 17);
-      markOut(victim, '깽깽이 넘어짐!', atkTeam);
-      state.shakeTimer = Math.max(state.shakeTimer, 0.16);
-      return;
+      addFloatingText(victim.x, victim.y - 0.06, '💥휘청!', '#ff5722', 16);
+      victim.stunTimer = Math.max(victim.stunTimer || 0, 0.45);
+      state.shakeTimer = Math.max(state.shakeTimer, 0.12);
     }
 
     const dx = victim.x - srcX;
     const dy = victim.y - srcY;
     const dist = Math.max(0.001, Math.hypot(dx, dy));
-    const critBoost = isCrit ? 2.1 : 1.0;
-    const resist = victim.isIron ? 0.65 : victim.hopping ? 1.45 : 1.0;
-    let impulse = (knockPower * critBoost * resist) / Math.sqrt(victim.mass);
+    const critBoost = isCrit ? 1.35 : 1.0;
+    const resist = victim.isIron ? 0.65 : victim.hopping ? 1.15 : 1.0;
+    // 넉백 축소(×0.22): 일반 공격 한 번에 선 밖으로 날아가지 않고 대전이 이어지게
+    let impulse = ((knockPower * critBoost * resist) / Math.sqrt(victim.mass)) * 0.22;
     let dirX;
     let dirY;
     if (pull) {
@@ -1080,7 +1109,9 @@
     if (state.goalFreezeTimer > 0) return;
     if (team === 'blue') state.blueScore++;
     else state.redScore++;
-    spawnGoalConfetti();
+    const playerScoredFx = team === myTeam();
+    if (playerScoredFx) spawnGoalConfetti();
+    else spawnConcedeFx();
     state.shakeTimer = 0.48;
     state.goalFreezeTimer = 2.9;
     state.lastGoalTeam = team;
@@ -1090,7 +1121,7 @@
     }
     state.pendingReset = true;
     state.flash = 1;
-    state.flashColor = team === 'blue' ? '255,215,64' : '255,82,82';
+    state.flashColor = playerScoredFx ? '255,215,64' : '38,54,102';
     const playerScored = team === myTeam();
     if (playerScored) window.sfx.goal();
     else window.sfx.concede();
@@ -1807,6 +1838,20 @@
       octx.fill('evenodd');
       octx.setLineDash([7 * dpr, 5 * dpr]);
       octx.stroke();
+      // 만세통 동그라미도 수비 배치 가능 구역임을 또렷이 표시
+      octx.setLineDash([]);
+      octx.strokeStyle = 'rgba(144, 238, 144, 0.95)';
+      octx.lineWidth = 3 * dpr;
+      octx.beginPath();
+      octx.arc(g.circle.x * w, g.circle.y * h, g.circle.r * w, 0, Math.PI * 2);
+      octx.stroke();
+      octx.font = `900 ${Math.round(10.5 * dpr)}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+      octx.textAlign = 'center';
+      octx.fillStyle = '#eaffea';
+      octx.strokeStyle = '#123d12';
+      octx.lineWidth = 3 * dpr;
+      octx.strokeText('만세통 수비 배치 가능', g.circle.x * w, (g.circle.y - g.circle.r / window.COURT_ASPECT) * h - 6 * dpr);
+      octx.fillText('만세통 수비 배치 가능', g.circle.x * w, (g.circle.y - g.circle.r / window.COURT_ASPECT) * h - 6 * dpr);
       const zy = (g.sqBottom - 0.11) * h;
       const zh = 0.11 * h;
       octx.fillStyle = 'rgba(0, 229, 255, 0.18)';
@@ -2051,8 +2096,54 @@
       ctx.globalAlpha = 1;
     }
 
-    // 만세통 돌파 시 회전하는 황금빛 축하 광선!
-    if (state.goalCelebrateTimer > 0) {
+    // 실점·패배: 만세통 빛 없이 어두운 비·눈물 연출 (화려하지만 득점 축하와 확실히 다르게)
+    if (state.goalCelebrateTimer > 0 && !state.goalFxMine) {
+      const a = Math.min(1, state.goalCelebrateTimer / 0.8);
+      ctx.save();
+      ctx.fillStyle = `rgba(16, 22, 46, ${a * 0.42})`;
+      ctx.fillRect(0, 0, w, h);
+      // 먹구름
+      ctx.fillStyle = `rgba(52, 62, 92, ${a * 0.85})`;
+      for (let i = 0; i < 5; i++) {
+        const cxp = ((i * 0.23 + 0.08) % 1) * w + Math.sin(state.timeSec * 0.7 + i) * 6 * dpr;
+        ctx.beginPath();
+        ctx.ellipse(cxp, h * 0.045, w * 0.17, h * 0.035, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // 비 줄기
+      const drops = liteMode ? 46 : 90;
+      ctx.strokeStyle = `rgba(150, 190, 255, ${a * 0.75})`;
+      ctx.lineWidth = 1.6 * dpr;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < drops; i++) {
+        const seed = i * 0.6180339887;
+        const rx = ((seed % 1) + state.timeSec * 0.06) % 1;
+        const ry = (seed * 7.13 + state.timeSec * (0.55 + (i % 5) * 0.09)) % 1;
+        const x0 = rx * w;
+        const y0 = ry * h;
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 - 5 * dpr, y0 + 17 * dpr);
+      }
+      ctx.stroke();
+      // 큰 눈물방울
+      ctx.fillStyle = `rgba(120, 180, 255, ${a * 0.9})`;
+      for (let i = 0; i < 9; i++) {
+        const seed = i * 0.381966;
+        const tx = ((seed % 1) * 0.84 + 0.08) * w;
+        const ty = ((seed * 5.7 + state.timeSec * 0.32) % 1) * h;
+        const r = (5 + (i % 3) * 2) * dpr;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty - r * 1.7);
+        ctx.quadraticCurveTo(tx + r, ty, tx, ty + r);
+        ctx.quadraticCurveTo(tx - r, ty, tx, ty - r * 1.7);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 만세통 돌파 시 회전하는 황금빛 축하 광선! (내가 득점했을 때만)
+    if (state.goalCelebrateTimer > 0 && state.goalFxMine) {
       const c = G().circle;
       const a = Math.min(1, state.goalCelebrateTimer / 0.8) * 0.34;
       const rayCount = liteMode ? 8 : 12;
@@ -2160,19 +2251,20 @@
         break;
       }
     }
+    const conceding = state.goalCelebrateTimer > 0 && !state.goalFxMine;
     const pulse = 1 + Math.sin(state.timeSec * (nearOff ? 9 : 3.5)) * (nearOff ? 0.1 : 0.05);
     const cx = c.x * w;
     const cy = c.y * h;
     const rad = c.r * w * 0.84 * pulse;
     ctx.save();
     // 소프트 헤일로 링 (shadowBlur 대체)
-    ctx.strokeStyle = nearOff ? 'rgba(255, 82, 82, 0.24)' : 'rgba(255, 215, 64, 0.16)';
+    ctx.strokeStyle = conceding ? 'rgba(90, 120, 190, 0.20)' : nearOff ? 'rgba(255, 82, 82, 0.24)' : 'rgba(255, 215, 64, 0.16)';
     ctx.lineWidth = (nearOff ? 10 : 7.5) * dpr;
     ctx.beginPath();
     ctx.arc(cx, cy, rad, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = nearOff ? 'rgba(255, 110, 80, 0.88)' : 'rgba(255, 215, 64, 0.65)';
+    ctx.strokeStyle = conceding ? 'rgba(120, 160, 230, 0.75)' : nearOff ? 'rgba(255, 110, 80, 0.88)' : 'rgba(255, 215, 64, 0.65)';
     ctx.lineWidth = (nearOff ? 3.8 : 3) * dpr;
     ctx.setLineDash([8 * dpr, 6 * dpr]);
     ctx.lineDashOffset = -state.timeSec * (nearOff ? 38 : 20) * dpr;
@@ -2746,7 +2838,8 @@
       } else if (msg.kind === 'goal') {
         state.blueScore = msg.blueScore;
         state.redScore = msg.redScore;
-        spawnGoalConfetti();
+        if (msg.team === 'red') spawnGoalConfetti();
+        else spawnConcedeFx();
         state.shakeTimer = 0.48;
         state.lastGoalTeam = msg.team;
         for (const lu of state.units) {
@@ -2754,7 +2847,7 @@
         }
         state.flash = 1;
         const iScored = msg.team === 'red';
-        state.flashColor = iScored ? '255,215,64' : '255,82,82';
+        state.flashColor = iScored ? '255,215,64' : '38,54,102';
         if (iScored) window.sfx.goal();
         else window.sfx.concede();
         window.sfx.voice(iScored ? '만세! 최고야!' : '만세 허용!', { force: true, rate: 1.05, pitch: 1.32 });
@@ -3212,8 +3305,20 @@
     resTitle.textContent = draw ? '무승부!' : won ? '🏆 만세! 승리!' : '아쉬운 패배!';
     resTitle.style.color = draw ? '#ffe082' : won ? '#ffd54f' : '#ff8a80';
     if (draw) window.sfx.draw();
-    else if (won) window.sfx.victory();
-    else window.sfx.defeat();
+    else if (won) {
+      window.sfx.victory();
+      spawnGoalConfetti();
+      state.flash = 1;
+      state.flashColor = '255,215,64';
+    } else {
+      window.sfx.defeat();
+      spawnConcedeFx();
+      state.flash = 1;
+      state.flashColor = '38,54,102';
+      for (const lu of state.units) {
+        if (!lu.dead && lu.team === me) lu.cryTimer = 2.9;
+      }
+    }
     if (!draw) window.sfx.voice(won ? '승리! 만세!' : '패배!', { force: true });
     const modeLabel = state.mode === 'online' ? '🌐 온라인 1:1 대전 · ' : '';
     const deltaStr = `${modeLabel}트로피 ${trophyDelta >= 0 ? '+' + trophyDelta : trophyDelta} (현재 🏆 ${state.trophies})`;
