@@ -100,6 +100,7 @@
     hitstopTimer: 0,
     goalFreezeTimer: 0,
     goalCelebrateTimer: 0,
+    lastGoalTeam: null,
     pendingReset: false,
     flash: 0,
     flashColor: '255,215,64',
@@ -1015,7 +1016,7 @@
         tx: target.x,
         ty: target.y,
         targetRef: target,
-        speed: 0.6,
+        speed: 0.45,
         dmg: u.dmg,
         knockPower: u.knockPower,
         slowDur: u.slowDur,
@@ -1082,6 +1083,11 @@
     spawnGoalConfetti();
     state.shakeTimer = 0.48;
     state.goalFreezeTimer = 2.9;
+    state.lastGoalTeam = team;
+    // 실점 팀은 주저앉아 우는 연출 (득점 축하 연출은 기존 그대로)
+    for (const lu of state.units) {
+      if (!lu.dead && lu.team !== team) lu.cryTimer = 2.9;
+    }
     state.pendingReset = true;
     state.flash = 1;
     state.flashColor = team === 'blue' ? '255,215,64' : '255,82,82';
@@ -1225,7 +1231,7 @@
       state.goalFreezeTimer = Math.max(0, state.goalFreezeTimer - dt);
     } else {
       state.matchLeft = Math.max(0, state.matchLeft - dt);
-      const baseRegen = (1 / 2.02) * state.elixirRate;
+      const baseRegen = (1 / 2.45) * state.elixirRate; // 슬로우 템포: 게이지 천천히
       state.blueElixir = Math.min(10, state.blueElixir + baseRegen * (roleOf('blue') === 'offense' ? 1.14 : 1) * dt);
       state.redElixir = Math.min(10, state.redElixir + baseRegen * (roleOf('red') === 'offense' ? 1.14 : 1) * dt);
     }
@@ -1240,6 +1246,7 @@
       if (u.slowTimer > 0) u.slowTimer = Math.max(0, u.slowTimer - dt);
       if (u.stunTimer > 0) u.stunTimer = Math.max(0, u.stunTimer - dt);
       if (u.blindTimer > 0) u.blindTimer = Math.max(0, u.blindTimer - dt);
+      if (u.cryTimer > 0) u.cryTimer = Math.max(0, u.cryTimer - dt);
       if (u.rageTimer > 0) u.rageTimer = Math.max(0, u.rageTimer - dt);
       if (u.dashCooldown > 0) u.dashCooldown = Math.max(0, u.dashCooldown - dt);
 
@@ -1356,7 +1363,7 @@
     }
 
     // 2. 엘릭서 (선수 컨트롤에 집중할 수 있도록 차분한 템포: 약 2.02초당 1코스트)
-    const baseRegen = (1 / 2.02) * state.elixirRate;
+    const baseRegen = (1 / 2.45) * state.elixirRate; // 슬로우 템포: 게이지 천천히
     const prevBlueElixir = state.blueElixir;
     state.blueElixir = Math.min(10, state.blueElixir + baseRegen * (roleOf('blue') === 'offense' ? 1.14 : 1) * dt);
     state.redElixir = Math.min(10, state.redElixir + baseRegen * (roleOf('red') === 'offense' ? 1.14 : 1) * dt);
@@ -1404,6 +1411,7 @@
       if (u.slowTimer > 0) u.slowTimer = Math.max(0, u.slowTimer - dt);
       if (u.stunTimer > 0) u.stunTimer = Math.max(0, u.stunTimer - dt);
       if (u.blindTimer > 0) u.blindTimer = Math.max(0, u.blindTimer - dt);
+      if (u.cryTimer > 0) u.cryTimer = Math.max(0, u.cryTimer - dt);
       if (u.rageTimer > 0) u.rageTimer = Math.max(0, u.rageTimer - dt);
       if (u.ignoreTimer > 0) u.ignoreTimer = Math.max(0, u.ignoreTimer - dt);
       if (u.atkAnim > 0) u.atkAnim = Math.max(0, u.atkAnim - dt * 3.8);
@@ -2397,6 +2405,7 @@
       if (u.slowTimer > 0.004) cu.slowTimer = r3(u.slowTimer);
       if (u.stunTimer > 0.004) cu.stunTimer = r3(u.stunTimer);
       if (u.blindTimer > 0.004) cu.blindTimer = r3(u.blindTimer);
+      if (u.cryTimer > 0.004) cu.cryTimer = r3(u.cryTimer);
       if (u.rageTimer > 0.004) cu.rageTimer = r3(u.rageTimer);
       if (u.dashCooldown > 0.01) cu.dashCooldown = r3(u.dashCooldown);
       compactUnits.push(cu);
@@ -2446,6 +2455,7 @@
       redHand: state.redHand,
       redQueue: state.redQueue,
       goalFreezeTimer: r3(state.goalFreezeTimer),
+      lastGoalTeam: state.lastGoalTeam,
       units: compactUnits,
       projectiles: compactProjs,
       spellZones: compactZones
@@ -2483,6 +2493,7 @@
     state.redHand = snap.redHand || state.redHand;
     state.redQueue = snap.redQueue || state.redQueue;
     state.goalFreezeTimer = snap.goalFreezeTimer || 0;
+    state.lastGoalTeam = snap.lastGoalTeam || null;
 
     // 유닛 객체 재사용 + 부드러운 60fps 보간 좌표(netX/netY) 갱신 + 공격 사운드 트리거
     const incoming = snap.units || [];
@@ -2540,6 +2551,7 @@
       u.slowTimer = su.slowTimer || 0;
       u.stunTimer = su.stunTimer || 0;
       u.blindTimer = su.blindTimer || 0;
+      u.cryTimer = su.cryTimer || 0;
       u.rageTimer = su.rageTimer || 0;
       u.dashCooldown = su.dashCooldown || 0;
       u.twinIdx = su.twinIdx || 0;
@@ -2736,6 +2748,10 @@
         state.redScore = msg.redScore;
         spawnGoalConfetti();
         state.shakeTimer = 0.48;
+        state.lastGoalTeam = msg.team;
+        for (const lu of state.units) {
+          if (!lu.dead && lu.team !== msg.team) lu.cryTimer = 2.9;
+        }
         state.flash = 1;
         const iScored = msg.team === 'red';
         state.flashColor = iScored ? '255,215,64' : '255,82,82';
@@ -2910,6 +2926,10 @@
   function updateScoreHUD() {
     blueScoreEl.textContent = state.blueScore;
     redScoreEl.textContent = state.redScore;
+    // 본인 점수 연두색, 상대 점수 빨간색 (온라인 게스트는 red가 본인)
+    const mineIsBlue = myTeam() === 'blue';
+    blueScoreEl.style.color = mineIsBlue ? '#90EE90' : '#ff3b30';
+    redScoreEl.style.color = mineIsBlue ? '#ff3b30' : '#90EE90';
     const crownStr = (n) => '👑'.repeat(Math.min(3, n)) + '·'.repeat(Math.max(0, 3 - Math.min(3, n)));
     blueCrownsEl.textContent = crownStr(state.blueScore);
     redCrownsEl.textContent = crownStr(state.redScore);

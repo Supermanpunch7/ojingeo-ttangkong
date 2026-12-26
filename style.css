@@ -212,8 +212,8 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
-.score-num.blue { color: #ffd740; text-shadow: 0 1.5px 0 #4d3200; }
-.score-num.red { color: #ff6e63; text-shadow: 0 1.5px 0 #4d0a06; }
+.score-num.blue { color: #90EE90; text-shadow: 0 1.5px 0 #1b3a1b; } /* 본인 점수 연두 (게스트는 JS가 반전) */
+.score-num.red { color: #ff3b30; text-shadow: 0 1.5px 0 #4d0a06; } /* 상대 점수 빨강 */
 
 .score-crowns {
   font-size: 8.5px;
